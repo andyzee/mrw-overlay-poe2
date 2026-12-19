@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -891,6 +892,13 @@ func (e *Engine) ImportScan(data []byte) (trade.ImportResult, error) {
 func (e *Engine) FilterPath() (string, error) {
 	if e.opt.OutPath != "" {
 		return e.opt.OutPath, nil
+	}
+	if runtime.GOOS == "darwin" {
+		dir := filter.SelectedDirectory(e.opt.Dir)
+		if dir == "" {
+			return "", errors.New(i18n.T("err.gameDir"))
+		}
+		return filepath.Join(dir, e.Config().FilterName+".filter"), nil
 	}
 	return filter.FilterPath(e.Config().FilterName)
 }

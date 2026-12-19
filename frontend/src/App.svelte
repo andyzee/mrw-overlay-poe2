@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { Events, Window } from '@wailsio/runtime'
+  import { Events, Window, System } from '@wailsio/runtime'
   import { AppService, type Meta } from '../bindings/poe2filter/internal/app'
   import type { Config } from '../bindings/poe2filter/internal/filter/models'
   import type { State } from '../bindings/poe2filter/internal/engine/models'
@@ -1319,7 +1319,7 @@
             {:else if !cfg.auto_update_enabled}
               <span>{t('meta.autoOff')}</span>
             {/if}
-            <span class="reload">{t(cfg.reload_in_game ? 'meta.reloadAuto' : 'meta.reload')}</span>
+            <span class="reload">{t(!System.IsMac() && cfg.reload_in_game ? 'meta.reloadAuto' : 'meta.reload')}</span>
           </div>
           {#if actionError}<p class="error">{actionError}</p>{/if}
         </section>
@@ -1403,7 +1403,7 @@
             </div>
           </section>
         {/snippet}
-        {#if overlaySettings && !overlaySettings.start_notice_hidden && profileTemplates.length}
+        {#if overlaySettings && !overlaySettings.start_notice_hidden && !System.IsMac() && profileTemplates.length}
           <section class="card overlay-off">
             <h2>{t('start.title')}</h2>
             <p class="desc">{t('start.body')}</p>
@@ -1419,10 +1419,10 @@
             </div>
           </section>
         {/if}
-        {#if overlaySettings && !overlaySettings.enabled && !overlaySettings.off_notice_hidden}
+        {#if overlaySettings && !overlaySettings.enabled && !overlaySettings.off_notice_hidden && !System.IsMac()}
           {@render offCard('overlayOff', t('overlayOff.body', overlaySettings.hotkey, overlaySettings.market_hotkey, overlaySettings.hide_hotkey), { enabled: true }, { off_notice_hidden: true })}
         {/if}
-        {#if overlaySettings && !overlaySettings.chat_enabled && !overlaySettings.chat_notice_hidden}
+        {#if overlaySettings && !overlaySettings.chat_enabled && !overlaySettings.chat_notice_hidden && !System.IsMac()}
           {@render offCard('chatOff', t('chatOff.body', chatSample(overlaySettings)), { chat_enabled: true }, { chat_notice_hidden: true })}
         {/if}
 
@@ -1971,7 +1971,7 @@
                           {overlaySaveState === 'saving' ? t('save.saving') : overlaySaveState === 'saved' ? t('save.saved') : ''}
                         </span>
                       </div>
-                      <Toggle bind:checked={overlaySettings.enabled} label={t('overlay.enable')} hint={t('overlay.enableHint')} onchange={queueOverlaySave} />
+                      {#if !System.IsMac()}<Toggle bind:checked={overlaySettings.enabled} label={t('overlay.enable')} hint={t('overlay.enableHint')} onchange={queueOverlaySave} />{/if}
                     </section>
                     <section class="card">
                       <div class="hk-body">
@@ -2166,7 +2166,7 @@
                       />
                     {/if}
                     <Toggle bind:checked={cfg.notify_enabled} label={t('auto.notify')} onchange={() => queueSave(false)} />
-                    <Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />
+                    {#if !System.IsMac()}<Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />{/if}
                   </section>
 
                   {#if appUpdate?.status !== 'disabled'}

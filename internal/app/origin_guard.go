@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 )
 
@@ -27,6 +28,9 @@ func sameOriginRuntime(next http.Handler) http.Handler {
 // requests without an Origin, which browsers send only for same-origin GETs
 // such as loading runtime.js.
 func trustedOrigin(origin string) bool {
+	if runtime.GOOS == "darwin" && origin == "wails://localhost" {
+		return true
+	}
 	if origin == "" {
 		return true
 	}

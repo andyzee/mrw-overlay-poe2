@@ -19,7 +19,7 @@ var soundExts = map[string]bool{".mp3": true, ".wav": true, ".ogg": true}
 // ListSounds returns the sound files in the PoE2 filter folder, which is where
 // the game looks for CustomAlertSound files.
 func (s *AppService) ListSounds() []string {
-	entries, err := os.ReadDir(s.meta.GameDir)
+	entries, err := os.ReadDir(s.GetMeta().GameDir)
 	if err != nil {
 		return []string{}
 	}
@@ -40,7 +40,7 @@ func (s *AppService) PreviewSound(name string, volume int) error {
 	if base != name || !soundExts[strings.ToLower(filepath.Ext(base))] {
 		return errors.New(i18n.T("err.soundInvalid"))
 	}
-	path := filepath.Join(s.meta.GameDir, base)
+	path := filepath.Join(s.GetMeta().GameDir, base)
 	if _, err := os.Stat(path); err != nil {
 		return fmt.Errorf(i18n.T("err.soundNotFound"), base)
 	}
@@ -55,7 +55,7 @@ func (s *AppService) AddSound() (string, error) {
 	if err != nil || path == "" {
 		return "", err
 	}
-	return copySoundInto(path, s.meta.GameDir)
+	return copySoundInto(path, s.GetMeta().GameDir)
 }
 
 // copySoundInto puts one sound file in the filter folder and returns the name

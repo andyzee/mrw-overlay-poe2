@@ -6,6 +6,7 @@ require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
 	github.com/coder/websocket v1.8.14
 	github.com/go-ole/go-ole v1.3.0
+	github.com/keybase/go-keychain v0.0.1
 	github.com/wailsapp/wails/v3 v3.0.0-beta.23
 	golang.org/x/crypto v0.57.0
 	golang.org/x/sys v0.48.0

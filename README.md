@@ -278,3 +278,34 @@ MrW Overlay wouldn't be what it is without these players:
 MIT, see [LICENSE](LICENSE). Exceptions are listed in [NOTICE](NOTICE). The 26 alert sounds in `internal/gamesounds/files/` belong to Grinding Gear Games. The crafting data from poe2db.tw is under CC BY-NC-SA 3.0. NeverSink's filter is MIT licensed too, and the app downloads it at runtime. The game-language tables are built from [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2)'s data (MIT). The campaign notes are based on [Path of Levelling 2](https://github.com/Kami-Guru/path-of-levelling-2) (MIT). The build comparison runs [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT), packed into the release exe with its licence file.
 
 MrW Overlay is built by a player, for players. It is not an official Grinding Gear Games product, and they don't back it. Path of Exile 2 and everything in it belong to them.
+
+### Local macOS build (Apple Silicon)
+
+On an Apple Silicon Mac with Go 1.26, Node.js 22.12+ and Xcode Command Line Tools,
+run these commands from the repository root:
+
+```sh
+./build/darwin/build.sh
+open 'bin/MrW Overlay.app'
+```
+
+This builds the same Svelte interface using the checked-in Wails bindings and
+ad-hoc signs the local application. Configure the filter in the panel, then
+choose **Update now**. On the first manual update, select the folder where you
+want the generated filter. Use the filter-folder button in the game's settings
+to identify the right directory. You can also generate into a separate test
+folder. **Choose filter folder…** in the status menu changes the destination.
+The generated filename follows your filter settings. Select or reload the file
+in the game. Settings and the destination survive restarts in
+`~/Library/Application Support/PoE2Filtre`.
+
+The desktop market and crafting windows can be opened from the settings UI.
+For log-based tracking, select the game's actual log with **Choose game log…**
+in the status menu. Sound previews use macOS audio playback. Local secrets for
+linked sessions and profile ownership use the login Keychain, which may ask
+for access again after rebuilding the locally signed app.
+
+This build does not provide in-game shortcuts, clipboard-driven price checks,
+screen/OCR scanning, automatic in-game filter reload, the bundled Windows
+Path of Building runtime or Windows Store/GitHub executable updates. Some
+shared settings pages still show controls for Windows integrations.

@@ -1,0 +1,10 @@
+version: '3'
+tasks:
+  build:
+    summary: Build the local Apple Silicon application bundle
+    cmds:
+      - sh build/darwin/build.sh
+  run:
+    deps: [build]
+    cmds:
+      - open 'bin/MrW Overlay.app'

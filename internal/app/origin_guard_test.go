@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"testing"
 )
 
@@ -15,6 +16,8 @@ func TestRuntimeRefusesOtherOrigins(t *testing.T) {
 	}{
 		{"/wails/runtime", "http://wails.localhost", true},
 		{"/wails/runtime", "", true},
+		{"/wails/runtime", "wails://localhost", runtime.GOOS == "darwin"},
+		{"/wails/runtime", "https://localhost", false},
 		{"/wails/runtime", "https://www.pathofexile.com", false},
 		{"/wails/runtime", "http://wails.localhost.evil.test", false},
 		{"/wails/runtime", "null", false},

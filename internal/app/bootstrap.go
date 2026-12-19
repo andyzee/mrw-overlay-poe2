@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -116,7 +117,7 @@ func Run(opt Options) {
 	svc.updater = appupdate.New(appupdate.Options{
 		CurrentVersion: opt.Version,
 		DataDir:        opt.DataDir,
-		Disabled:       opt.OutPath != "" || platform.StoreBuild,
+		Disabled:       runtime.GOOS != "windows" || opt.OutPath != "" || platform.StoreBuild,
 		OnChange:       svc.appUpdateChanged,
 	})
 	aumid := platform.PackageAUMID()
@@ -194,10 +195,10 @@ func Run(opt Options) {
 		Height:           panelHeight,
 		Frameless:        true,
 		AlwaysOnTop:      true,
-		Hidden:           !opt.Show,
+		Hidden:           !opt.Show && runtime.GOOS != "darwin",
 		DisableResize:    true,
 		HideOnEscape:     true,
-		HideOnFocusLost:  !opt.Show,
+		HideOnFocusLost:  !opt.Show && runtime.GOOS != "darwin",
 		BackgroundColour: svc.uiThemeBackground(),
 		Windows:          application.WindowsWindow{HiddenOnTaskbar: true},
 		URL:              "/",
@@ -207,6 +208,17 @@ func Run(opt Options) {
 		panel.Hide()
 		e.Cancel()
 	})
+	if runtime.GOOS == "darwin" {
+		app.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+			if e.Context().HasVisibleWindows() {
+				return
+			}
+			// Wails otherwise shows every hidden window, including the in-game overlays.
+			e.Cancel()
+			panel.Show()
+			panel.Focus()
+		})
+	}
 
 	overlayWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:             "overlay",
@@ -218,7 +230,7 @@ func Run(opt Options) {
 		Hidden:           true,
 		DisableResize:    true,
 		HideOnEscape:     true,
-		HideOnFocusLost:  !opt.Show, // -show (testing) keeps it up for screenshots
+		HideOnFocusLost:  !opt.Show && runtime.GOOS != "darwin", // -show (testing) keeps it up for screenshots
 		BackgroundColour: svc.uiThemeBackground(),
 		Windows:          application.WindowsWindow{HiddenOnTaskbar: true},
 		URL:              "/?view=overlay",
@@ -454,13 +466,25 @@ func Run(opt Options) {
 		m.Add(i18n.T("tray.settings")).OnClick(func(*application.Context) { svc.ShowSettings("") })
 		m.Add(i18n.T("tray.tracker")).OnClick(func(*application.Context) { svc.ShowTracker() })
 		m.Add(i18n.T("tray.update")).OnClick(func(*application.Context) { _ = svc.UpdateNow() })
-		if !platform.StoreBuild || svc.storeUpdate != nil {
+		if runtime.GOOS == "windows" && (!platform.StoreBuild || svc.storeUpdate != nil) {
 			m.Add(i18n.T("tray.appUpdate")).OnClick(func(*application.Context) {
 				svc.showPanel()
 				go func() { _, _ = svc.CheckForAppUpdate() }()
 			})
 		}
 		m.AddSeparator()
+		if runtime.GOOS == "darwin" {
+			m.Add("Choose game log…").OnClick(func(*application.Context) {
+				if err := svc.chooseGameLog(); err != nil {
+					log.Printf("game log: %v", err)
+				}
+			})
+			m.Add("Choose filter folder…").OnClick(func(*application.Context) {
+				if err := svc.chooseFilterDirectory(); err != nil {
+					log.Printf("filter directory: %v", err)
+				}
+			})
+		}
 		m.Add(i18n.T("tray.openFolder")).OnClick(func(*application.Context) { _ = svc.OpenGameFolder() })
 		m.AddSeparator()
 		m.Add(i18n.T("tray.quit")).OnClick(func(*application.Context) { app.Quit() })
@@ -536,6 +560,9 @@ func Run(opt Options) {
 		return nil
 	}
 	svc.rebindOverlay = func(old, next overlay.Settings) error {
+		if runtime.GOOS != "windows" {
+			return nil
+		}
 		if err := next.DistinctHotkeys(); next.Enabled && err != nil {
 			return err
 		}
@@ -565,7 +592,9 @@ func Run(opt Options) {
 			}
 		}
 	}
-	go svc.watchGameFocus()
+	if runtime.GOOS == "windows" {
+		go svc.watchGameFocus()
+	}
 	if opt.GameDataDir == "" {
 		go svc.gamedata.Run(context.Background())
 	}

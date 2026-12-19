@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,6 +27,7 @@ import (
 	"poe2filter/internal/lootlog"
 	"poe2filter/internal/overlay"
 	"poe2filter/internal/pob"
+	"poe2filter/internal/prices"
 	"poe2filter/internal/profileclient"
 	"poe2filter/internal/session"
 	"poe2filter/internal/speedrun"
@@ -296,8 +298,10 @@ func (s *AppService) ServiceStartup(ctx context.Context, _ application.ServiceOp
 			}
 		}()
 		go s.refreshBrowserExtension()
-		s.loadInvScanIcons()
-		go s.autoScanLoop(ctx)
+		if runtime.GOOS == "windows" {
+			s.loadInvScanIcons()
+			go s.autoScanLoop(ctx)
+		}
 		go s.farmLoop(ctx)
 		go s.speedrunLoop(ctx)
 		s.whispers.SetOnMerchant(s.merchantSpoke)
@@ -307,6 +311,12 @@ func (s *AppService) ServiceStartup(ctx context.Context, _ application.ServiceOp
 			s.lootAreaEntered(a)
 			s.campaignAreaEntered(a)
 		})
+		if runtime.GOOS == "darwin" {
+			if path, err := os.ReadFile(filepath.Join(s.meta.DataDir, "game-log-path")); err == nil && filepath.IsAbs(string(path)) {
+				s.gameLog.Store(string(path))
+				s.whispers.Follow(string(path))
+			}
+		}
 		go s.tradeHistoryLoop()
 		go s.restoreLiveSearches(ctx)
 		go s.followLoop(ctx)
@@ -335,6 +345,7 @@ func (s *AppService) ServiceShutdown() error {
 	if s.updateCancel != nil {
 		s.updateCancel()
 	}
+	s.whispers.Follow("")
 	s.live.StopAll()
 	s.eng.Stop()
 	s.builds.Close()
@@ -384,7 +395,13 @@ func (s *AppService) pump() {
 }
 
 // GetMeta returns static app information.
-func (s *AppService) GetMeta() Meta { return s.meta }
+func (s *AppService) GetMeta() Meta {
+	m := s.meta
+	if runtime.GOOS == "darwin" {
+		m.GameDir = filter.SelectedDirectory(m.DataDir)
+	}
+	return m
+}
 
 // GetState returns the current engine state.
 func (s *AppService) GetState() engine.State { return s.eng.State() }
@@ -788,7 +805,17 @@ func (s *AppService) ImportScan() (*trade.ImportResult, error) {
 func (s *AppService) Leagues() []string { return s.eng.Leagues() }
 
 // UpdateNow starts a filter update in the background.
-func (s *AppService) UpdateNow() error { return s.eng.UpdateNow() }
+func (s *AppService) UpdateNow() error {
+	if runtime.GOOS == "darwin" && !s.meta.TestMode && s.GetMeta().GameDir == "" {
+		if err := s.chooseFilterDirectory(); err != nil {
+			return err
+		}
+		if s.GetMeta().GameDir == "" {
+			return nil
+		}
+	}
+	return s.eng.UpdateNow()
+}
 
 // GetAppUpdateState returns the cached application-update status without doing
 // network work, so opening the settings panel stays instant.
@@ -864,12 +891,48 @@ func (s *AppService) SearchItems(query string) []insights.SearchItem {
 	return s.eng.SearchItems(query, 12)
 }
 
+func (s *AppService) chooseFilterDirectory() error {
+	dlg := s.app.Dialog.OpenFile().CanChooseDirectories(true).CanChooseFiles(false)
+	if w := s.dialogOwner(); w != nil && w.IsVisible() {
+		dlg = dlg.AttachToWindow(w)
+	}
+	path, err := dlg.PromptForSingleSelection()
+	if err != nil || path == "" {
+		return err
+	}
+	return prices.WriteFileAtomic(filepath.Join(s.meta.DataDir, "filter-directory"), []byte(path))
+}
+
+func (s *AppService) chooseGameLog() error {
+	path, err := s.pickFile("Path of Exile game log", "*.txt")
+	if err != nil || path == "" {
+		return err
+	}
+	if err := prices.WriteFileAtomic(filepath.Join(s.meta.DataDir, "game-log-path"), []byte(path)); err != nil {
+		return err
+	}
+	s.gameLog.Store(path)
+	s.whispers.Follow(path)
+	return nil
+}
+
+func openFolder(path string) error {
+	if runtime.GOOS == "darwin" {
+		return exec.Command("/usr/bin/open", path).Start()
+	}
+	return exec.Command("explorer.exe", path).Start()
+}
+
 // OpenGameFolder opens the PoE2 filter folder in Explorer.
 func (s *AppService) OpenGameFolder() error {
-	if s.meta.GameDir == "" {
+	dir := s.GetMeta().GameDir
+	if dir == "" && runtime.GOOS == "darwin" {
+		return s.chooseFilterDirectory()
+	}
+	if dir == "" {
 		return errors.New(i18n.T("err.gameDir"))
 	}
-	return exec.Command("explorer.exe", s.meta.GameDir).Start()
+	return openFolder(dir)
 }
 
 // OpenDataFolder opens the app's data folder in Explorer.
@@ -877,7 +940,7 @@ func (s *AppService) OpenDataFolder() error {
 	if err := os.MkdirAll(s.meta.DataDir, 0o755); err != nil {
 		return err
 	}
-	return exec.Command("explorer.exe", s.meta.DataDir).Start()
+	return openFolder(s.meta.DataDir)
 }
 
 // HidePanel hides the tray panel.
