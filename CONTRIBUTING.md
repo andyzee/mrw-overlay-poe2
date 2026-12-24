@@ -2,6 +2,14 @@
 
 Thanks for helping. English or Turkish is fine everywhere: issues, discussions and pull requests.
 
+## Changes to the macos-arm64 branch
+
+In the `andyzee/mrw-overlay-poe2` fork, every change to `macos-arm64` goes
+through a pull request, including documentation and CI changes. Push your
+commits to a separate branch and open the PR against `macos-arm64` in this
+fork. A reviewer must approve the changes before merge. Direct pushes to
+`macos-arm64` are prohibited.
+
 ## Reporting a bug
 
 Open an issue with the **Bug report** form. The most useful details:
