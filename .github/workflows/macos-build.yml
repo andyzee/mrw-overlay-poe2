@@ -38,6 +38,8 @@ jobs:
 
   build:
     needs: session-tests
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -80,9 +82,47 @@ jobs:
           git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
           shasum -a 256 "$archive" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v7
+      - id: upload
+        uses: actions/upload-artifact@v7
         with:
           path: bin/MrW-Overlay-macos-arm64-*.zip
           archive: false
           if-no-files-found: error
           retention-days: 14
+
+  draft-release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/macos-v') && !github.event.deleted
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: macos-release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          skip-decompress: true
+          path: release
+
+      - name: Attach the verified ZIP to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          archives=(release/MrW-Overlay-macos-arm64-*.zip)
+          [[ ${#archives[@]} == 1 && -f "${archives[0]}" ]]
+          archive="${archives[0]}"
+          if release=$(gh release view "$TAG" --json isDraft,assets); then
+            if ! jq -e '.isDraft' <<< "$release" >/dev/null; then
+              echo "Release already published. Leaving it unchanged."
+              exit 0
+            fi
+            if jq -e --arg name "${archive##*/}" 'any(.assets[]; .name == $name and .state == "uploaded")' <<< "$release" >/dev/null; then
+              echo "The draft already contains this build."
+              exit 0
+            fi
+            gh release upload "$TAG" "$archive" --clobber
+          else
+            gh release create "$TAG" "$archive" --draft --verify-tag --title "MrW Overlay for macOS · $TAG" --notes ""
+          fi
