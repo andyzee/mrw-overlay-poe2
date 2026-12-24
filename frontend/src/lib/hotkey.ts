@@ -1,3 +1,14 @@
+/** Backspace or Delete alone takes the shortcut away. */
+export function clearsHotkey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>): boolean {
+  return (event.code === 'Backspace' || event.code === 'Delete') && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey
+}
+
+/** A shortcut as a text names it: a dash for none, preset while the settings
+ *  are not known yet. */
+export function keyName(key: string | undefined, preset: string): string {
+  return key === undefined ? preset : key || '—'
+}
+
 export function recordedHotkey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'repeat' | 'isComposing'>, mac = false): string | null {
   if (event.repeat || event.isComposing) return null
   // Wails' macOS global shortcut table ends at F20 and has no Insert key.

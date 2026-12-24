@@ -473,6 +473,7 @@ func ParseItemWith(raw string, catalog Catalog, opts ParseOptions) (Item, error)
 	}
 	if sawHeader && !item.Unidentified {
 		addEmptyAffixes(&item, prefixes, suffixes)
+		addAffixCount(&item, prefixes+suffixes)
 	}
 	// Merging same-stat lines leaves gaps in the keys, and lines added after it
 	// could take a key still in use; the panel lists mods by key, and a repeated
@@ -623,6 +624,27 @@ func addEmptyAffixes(item *Item, prefixes, suffixes int) {
 	}
 	add(prefixSlots-prefixes, emptyPrefixStat, " Empty Prefix Modifiers", "prefix")
 	add(suffixSlots-suffixes, emptySuffixStat, " Empty Suffix Modifiers", "suffix")
+}
+
+const (
+	affixCountStat = "pseudo.pseudo_number_of_affix_mods"
+	// waystoneAffixes is how many modifiers a waystone holds; a corruption
+	// can leave it with up to eight.
+	waystoneAffixes = 6
+)
+
+// addAffixCount offers how many modifiers a waystone has when they are more
+// than it normally holds: such a waystone sells for more than its totals
+// say. It is the trade site's "# Modifiers", which counts a modifier of
+// several lines once, as the copied text's headers do. It starts unselected.
+func addAffixCount(item *Item, affixes int) {
+	if item.Class != "Waystones" || affixes <= waystoneAffixes {
+		return
+	}
+	item.Mods = append(item.Mods, ItemMod{
+		Key: "mod-" + strconv.Itoa(len(item.Mods)+1), StatID: affixCountStat, Type: "pseudo",
+		Text: strconv.Itoa(affixes) + " Modifiers", Values: []float64{float64(affixes)},
+	})
 }
 
 // splitStats groups the lines of one modifier into stats: greedily the
@@ -875,9 +897,11 @@ func valuesOf(s string) []float64 {
 var damageRangeRE = regexp.MustCompile(`(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)`)
 
 // weaponDamageKind returns the damage type of a weapon property line such as
-// "Lightning Damage: 4-233 (lightning)", or "" for any other line.
+// "Lightning Damage: 4-233 (lightning)", or "" for any other line. A weapon
+// of two or three elements has them on one line: "Elemental Damage: 46-74
+// (cold), 6-190 (lightning)".
 func weaponDamageKind(line string) string {
-	for _, kind := range []string{"Physical", "Fire", "Cold", "Lightning", "Chaos"} {
+	for _, kind := range []string{"Physical", "Elemental", "Fire", "Cold", "Lightning", "Chaos"} {
 		if strings.HasPrefix(line, kind+" Damage:") {
 			return kind
 		}
