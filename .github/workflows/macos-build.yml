@@ -124,5 +124,13 @@ jobs:
             fi
             gh release upload "$TAG" "$archive" --clobber
           else
-            gh release create "$TAG" "$archive" --draft --verify-tag --title "MrW Overlay for macOS · $TAG" --notes ""
+            # Use the instructions shipped with the tagged build.
+            gh api "repos/$GH_REPO/contents/README.md?ref=$GITHUB_SHA" \
+              -H 'Accept: application/vnd.github.raw+json' > README.md
+            awk '/^<!-- macos-release-notes:start -->$/ {copy=1; next}
+                 /^<!-- macos-release-notes:end -->$/ {found=copy; exit}
+                 copy {print}
+                 END {if (!found) exit 1}' README.md > release-notes.md
+            test -s release-notes.md
+            gh release create "$TAG" "$archive" --draft --verify-tag --title "MrW Overlay for macOS · $TAG" --notes-file release-notes.md
           fi

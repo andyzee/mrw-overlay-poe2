@@ -210,6 +210,8 @@ A feature doesn't ship until it really works in game and plays by the rules.
 
 ## Install
 
+For the Apple Silicon release, see [Install on macOS](#install-on-macos-apple-silicon).
+
 - **Microsoft Store (recommended):** [MrW Overlay for POE 2](https://apps.microsoft.com/detail/9PM376D3LFBG?cid=github). Installs and updates like any Store app, no SmartScreen warning.
 - **GitHub:** grab `poe2filtre-windows-amd64.exe` from [Releases](../../releases/latest). It is a single file with no installer. The exe is not code-signed, so SmartScreen may say "Windows protected your PC": click **More info → Run anyway**. The SHA-256 is in the release notes.
 
@@ -220,6 +222,19 @@ Then:
 3. After each update the app types `/reloaditemfilter` into the chat once your next loading screen is over, and the game loads the new filter. If you turn that off (**Settings → Updates**), press **Reload** next to the filter yourself.
 
 Windows 10/11 with WebView2 (built into Windows 11). Settings live in `%APPDATA%\PoE2Filtre`, shared by both builds.
+
+<!-- macos-release-notes:start -->
+### Install on macOS (Apple Silicon)
+
+1. Download the `MrW-Overlay-macos-arm64-….zip` asset from [this fork’s releases](https://github.com/andyzee/mrw-overlay-poe2/releases). If MrW is running, choose **Quit** from its status menu. Unzip the download, move **MrW Overlay.app** to **Applications**, and open it there.
+2. This build uses an ad-hoc signature and has no Apple notarization. If macOS says Apple could not verify **MrW Overlay**, click **Done**. For a copy you trust, open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** beside MrW Overlay, and confirm. If the button is missing, try opening the app again and return to Settings. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
+
+**Price check after an update.** Automatic item copying uses **Accessibility** permission. A different ad-hoc-signed build can have a different code signature, so macOS may ask again even if MrW is already enabled. If automatic copying stops working after replacing the app:
+
+1. Quit MrW from its status menu. Open **System Settings → Privacy & Security → Accessibility**.
+2. Select the old **MrW Overlay** entry and click **−** to remove it. Click **+**, choose the newly installed **MrW Overlay.app** in **Applications**, and enable its switch.
+3. Reopen that copy, hover an item in the game and press your price-check shortcut (default **Option+E**).
+<!-- macos-release-notes:end -->
 
 ### Uninstall
 
@@ -365,5 +380,6 @@ default branch, and enter the feature branch in **Branch, tag or commit to build
 Download the ready-to-unzip app from the run's **Artifacts** section within
 14 days. The run summary records the source commit and SHA-256 checksum.
 For a release, tag the port commit (for example, `macos-v2.31.2-r1`), push that
-tag to the fork, and test the ZIP from the tag's run in the game. Attach that
-same ZIP when publishing the GitHub release manually.
+tag to the fork, and test the ZIP from the tag's run in the game. The workflow
+attaches that ZIP and the macOS installation instructions to a draft release.
+Review the draft and publish it when ready.
