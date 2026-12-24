@@ -357,8 +357,7 @@ shared settings pages still show controls for Windows integrations.
 
 ### macOS builds on GitHub Actions
 
-**Build macOS** builds and tests the Apple Silicon app on every push to
-`macos-arm64` and every pushed `macos-v*` tag. To try a feature branch,
+**Build macOS** builds and tests the Apple Silicon app when a `macos-v*` tag is pushed. To try a feature branch,
 open **Actions → Build macOS → Run workflow**, keep the workflow on the
 default branch, and enter the feature branch in **Branch, tag or commit to build**.
 
