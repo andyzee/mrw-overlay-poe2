@@ -236,20 +236,37 @@
   }
 
   onMount(() => {
-    let receivedItem = false
-    Promise.all([AppService.GetTradeCatalog(), AppService.GetOverlaySnapshot(), AppService.GetOverlaySettings()]).then(([loadedCatalog, snap, settings]) => {
-      priceStart = settings?.price_start ?? {}
-      catalog = loadedCatalog
-      if (!receivedItem) accept(snap)
-    }).catch((e) => { if (!receivedItem) error = cleanError(e) })
+    let ready = false
+    let mounted = true
+    let pending: Snapshot | undefined
+    let receivedPriceStart = false
     const off = Events.On('overlay-item', (event) => {
-      receivedItem = true
-      accept(event.data as Snapshot)
+      const snap = event.data as Snapshot
+      if (ready) accept(snap)
+      else pending = snap
     })
-    const offStart = Events.On('price-start', (event) => (priceStart = (event.data as typeof priceStart) ?? {}))
+    const offStart = Events.On('price-start', (event) => {
+      receivedPriceStart = true
+      priceStart = (event.data as typeof priceStart) ?? {}
+    })
+    AppService.GetTradeCatalog().then((c) => { if (mounted) catalog = c }).catch((e) => {
+      if (mounted && !item && !error) error = cleanError(e)
+    })
+    Promise.allSettled([AppService.GetOverlaySnapshot(), AppService.GetOverlaySettings()]).then(([snapshot, settings]) => {
+      if (!mounted) return
+      if (settings.status === 'fulfilled') {
+        if (!receivedPriceStart) priceStart = settings.value?.price_start ?? {}
+        if (settings.value?.hotkey) hotkey = settings.value.hotkey
+      }
+      ready = true
+      const snap = pending ?? (snapshot.status === 'fulfilled' ? snapshot.value : undefined)
+      if (snap && (snap.item || snap.error || pending)) accept(snap)
+      else if (snapshot.status === 'rejected') error = cleanError(snapshot.reason)
+      else if (settings.status === 'rejected') error = cleanError(settings.reason)
+      pending = undefined
+    })
     const offLang = followAppLanguage()
     followBuildStatus()
-    AppService.GetOverlaySettings().then((s) => { if (s?.hotkey) hotkey = s.hotkey }).catch(() => {})
     const openTrade = (event: Event) => AppService.OpenTradePage((event as CustomEvent<string>).detail)
     window.addEventListener('open-trade', openTrade)
     // The trade site's lists are fetched again while the app stays open.
@@ -257,6 +274,8 @@
       AppService.GetTradeCatalog().then((c) => (catalog = c)).catch(() => {})
     })
     return () => {
+      mounted = false
+      clearTimeout(evaluateTimer)
       off()
       offStart()
       offLang()
@@ -357,6 +376,10 @@
   }
 
   function markDirty() {
+    ++evaluationVersion
+    clearTimeout(evaluateTimer)
+    loading = false
+    searched = []
     result = null
     error = ''
   }

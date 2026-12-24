@@ -6,10 +6,15 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"unsafe"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"poe2filter/internal/engine"
 	"poe2filter/internal/i18n"
 	"poe2filter/internal/overlay"
 	"poe2filter/internal/trade"
+	"poe2filter/internal/tradehistory"
 )
 
 func TestMacPriceSnapshot(t *testing.T) {
@@ -75,4 +80,61 @@ func TestAwaitMacItemCopy(t *testing.T) {
 			t.Fatalf("got item after cancellation: %q", got)
 		}
 	})
+}
+
+func TestMacPriceShortcutSettings(t *testing.T) {
+	cfg := overlay.DefaultSettings()
+	cfg.Enabled = true
+	dir := t.TempDir()
+	s := &AppService{
+		eng: &engine.Engine{}, overlayClient: trade.NewInteractiveClient("Standard", 1),
+		history:         tradeHistoryState{store: tradehistory.New(dir)},
+		overlaySettings: cfg, overlaySettingsPath: filepath.Join(dir, "overlay.json"),
+	}
+	cfg.Hotkey = "Alt+M"
+	if _, err := s.SaveOverlaySettings(cfg); err != nil {
+		t.Fatal(err)
+	}
+	if got := overlay.LoadSettings(s.overlaySettingsPath).Hotkey; got != cfg.Hotkey {
+		t.Fatalf("reloaded shortcut = %q", got)
+	}
+	for recorded, want := range map[string]string{
+		"Alt+Back": "Alt+Backspace", "Ctrl+Alt+Prior": "Ctrl+Alt+Page Up",
+		"Shift+Next": "Shift+Page Down", "Alt+M": "Alt+M", "F5": "F5",
+	} {
+		if got := macAccelerator(recorded); got != want {
+			t.Errorf("%s: got %q, want %q", recorded, got, want)
+		}
+	}
+}
+
+type priceCardTestWindow struct {
+	application.Window
+	height int
+}
+
+func (w *priceCardTestWindow) SetSize(_, h int) application.Window { w.height = h; return w }
+func (w *priceCardTestWindow) NativeWindow() unsafe.Pointer        { return nil }
+func (w *priceCardTestWindow) SetZoom(float64) application.Window  { return w }
+func (w *priceCardTestWindow) Name() string                        { return "overlay" }
+func (w *priceCardTestWindow) EmitEvent(string, ...any) bool       { return true }
+
+func TestMacPriceCardFitsDestination(t *testing.T) {
+	w := &priceCardTestWindow{}
+	s := &AppService{overlayWindow: w, overlaySettings: overlay.DefaultSettings()}
+	for _, tc := range []struct{ width, height, initial, expanded int }{
+		{2560, 1440, 760, 1368},
+		{1280, 720, 612, 684},
+	} {
+		s.overlayScreen = screenOf(tc.width, tc.height, 1, 0)
+		s.overlayHeight = overlayHeight
+		s.applyOverlayScale()
+		if w.height != tc.initial {
+			t.Errorf("%dx%d initial height = %d, want %d", tc.width, tc.height, w.height, tc.initial)
+		}
+		s.FitOverlay(overlaySearchMaxHeight)
+		if w.height != tc.expanded {
+			t.Errorf("%dx%d expanded height = %d, want %d", tc.width, tc.height, w.height, tc.expanded)
+		}
+	}
 }

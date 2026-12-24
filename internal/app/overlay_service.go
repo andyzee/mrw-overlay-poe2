@@ -49,9 +49,12 @@ func (s *AppService) SaveOverlaySettings(next overlay.Settings) (overlay.Setting
 	next.Normalize()
 	s.overlayMu.Lock()
 	old := s.overlaySettings
-	if err := next.DistinctHotkeys(); (next.Enabled || next.ChatEnabled) && err != nil {
-		s.overlayMu.Unlock()
-		return old, err
+	// The Darwin watcher registers only the price shortcut.
+	if runtime.GOOS != "darwin" && (next.Enabled || next.ChatEnabled) {
+		if err := next.DistinctHotkeys(); err != nil {
+			s.overlayMu.Unlock()
+			return old, err
+		}
 	}
 	if s.rebindOverlay != nil && !s.hotkeyCapture {
 		if err := s.rebindOverlay(old, next); err != nil {
@@ -685,11 +688,13 @@ func (s *AppService) showOverlaySnapshot(snap overlay.Snapshot) {
 	case isExchange(snap):
 		height = overlayExchangeHeight
 	}
+	destination := macPointerScreen(s.app)
 	s.overlayMu.Lock()
+	s.overlayScreen = destination
 	s.overlayHeight = height
 	s.overlayMu.Unlock()
 	s.applyOverlayScale()
-	s.positionOverlayWindow(s.overlayWindow)
+	s.positionOverlayWindow(s.overlayWindow, destination)
 	s.overlayWindow.EmitEvent("overlay-item", snap)
 	if !inGame {
 		s.overlayWindow.Show()
@@ -761,8 +766,7 @@ func (s *AppService) anchorScreen() *application.Screen {
 	return s.app.Screen.GetPrimary()
 }
 
-func (s *AppService) positionOverlayWindow(window application.Window) {
-	screen := macPointerScreen(s.app)
+func (s *AppService) positionOverlayWindow(window application.Window, screen *application.Screen) {
 	if screen == nil {
 		screen = s.anchorScreen()
 	}
@@ -1073,12 +1077,16 @@ func (s *AppService) FitOverlay(height int) {
 
 func (s *AppService) applyOverlayScale() {
 	s.overlayMu.RLock()
-	settings := s.overlaySettings
+	settings, screen := s.overlaySettings, s.overlayScreen
 	s.overlayMu.RUnlock()
 	area := s.windowArea()
-	scale := overlayScaleFor(settings, area)
 	if s.overlayWindow != nil {
-		s.overlayWindow.SetSize(int(overlayWidth*scale), overlayWindowHeight(area, s.currentOverlayHeight(), scale))
+		cardArea := area
+		if screen != nil {
+			cardArea = areaOf(screen, 0, 0, false)
+		}
+		scale := overlayScaleFor(settings, cardArea)
+		s.overlayWindow.SetSize(int(overlayWidth*scale), overlayWindowHeight(cardArea, s.currentOverlayHeight(), scale))
 		overlay.PlaceInGame(uintptr(s.overlayWindow.NativeWindow()), false)
 		s.setWindowZoom(s.overlayWindow, scale)
 	}

@@ -71,6 +71,22 @@ func macPointerScreen(app *application.App) *application.Screen {
 	return app.Screen.GetByID(fmt.Sprint(id))
 }
 
+// Keep existing settings in the shortcut recorder's format; Wails uses
+// different names for these three keys when registering on macOS.
+func macAccelerator(key string) string {
+	parts := strings.Split(key, "+")
+	last := len(parts) - 1
+	switch strings.ToLower(parts[last]) {
+	case "back":
+		parts[last] = "Backspace"
+	case "prior":
+		parts[last] = "Page Up"
+	case "next":
+		parts[last] = "Page Down"
+	}
+	return strings.Join(parts, "+")
+}
+
 func (s *AppService) macPriceKey() string {
 	s.overlayMu.RLock()
 	// The shortcut recorder belongs to the settings app. The frontmost-game
@@ -79,7 +95,7 @@ func (s *AppService) macPriceKey() string {
 	key := s.overlaySettings.Hotkey
 	s.overlayMu.RUnlock()
 	if enabled && C.frontGamePID() != 0 {
-		return key
+		return macAccelerator(key)
 	}
 	return ""
 }
@@ -137,12 +153,15 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 				bound = true
 			}
 		case key := <-press:
-			if key != wanted || !bound || pending != nil || key != s.macPriceKey() {
+			if key != wanted || !bound || key != s.macPriceKey() {
 				continue
 			}
 			before := C.pasteboardChangeCount()
 			automatic := bool(C.CGPreflightPostEventAccess())
 			if !automatic && before == lastCopy {
+				if pending != nil {
+					continue // No new manual copy to replace the current one.
+				}
 				if opened && s.overlayWindow.IsVisible() {
 					s.HideOverlay()
 					opened = false
@@ -157,15 +176,19 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 				continue
 			}
 
+			if cancelRead != nil {
+				cancelRead()
+			}
 			lastCopy = before
 			readCtx, cancel := context.WithCancel(ctx)
 			cancelRead = cancel
 			result := make(chan overlay.Snapshot, 1)
 			pending = result
+			posted := automatic && bool(C.postGameCopy())
 			go func() {
 				var raw string
 				if automatic {
-					if bool(C.postGameCopy()) {
+					if posted {
 						raw = awaitMacItemCopy(readCtx, func() bool {
 							return C.frontGamePID() != 0 && C.pasteboardChangeCount() != before
 						}, s.app.Clipboard.Text)
@@ -174,7 +197,10 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 					// A new manual copy made while the game was active.
 					raw, _ = s.app.Clipboard.Text()
 				}
-				result <- s.macPriceSnapshot(readCtx, raw)
+				// The catalog fetch is shared with the replacement capture.
+				if readCtx.Err() == nil {
+					result <- s.macPriceSnapshot(ctx, raw)
+				}
 			}()
 		case snap := <-pending:
 			cancelRead()

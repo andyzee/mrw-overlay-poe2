@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte'
   import { setHotkeyCapture } from './hotkeyCapture'
   import { t } from './i18n.svelte'
+  import { isMac } from './platform'
   import { recordedHotkey } from './hotkey'
   // compact (for lists) shows the hint only while a key is awaited.
   let { value = $bindable(''), label, onchange, compact = false }: { value: string; label: string; onchange: () => void; compact?: boolean } = $props()
@@ -25,7 +26,7 @@
     event.stopPropagation()
     if (event.key === 'Escape') { (event.currentTarget as HTMLInputElement).blur(); return }
     if (!ready) return
-    const next = recordedHotkey(event)
+    const next = recordedHotkey(event, isMac)
     if (!next) return
     if (value !== next) { value = next; onchange() }
     ;(event.currentTarget as HTMLInputElement).blur()

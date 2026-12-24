@@ -1,5 +1,7 @@
-export function recordedHotkey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'repeat' | 'isComposing'>): string | null {
+export function recordedHotkey(event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey' | 'repeat' | 'isComposing'>, mac = false): string | null {
   if (event.repeat || event.isComposing) return null
+  // Wails' macOS global shortcut table ends at F20 and has no Insert key.
+  if (mac && (event.code === 'Insert' || /^F2[1-4]$/.test(event.code))) return null
   const modifiers = [event.ctrlKey && 'Ctrl', event.altKey && 'Alt', event.shiftKey && 'Shift', event.metaKey && 'Super'].filter(Boolean)
   let key = ''
   if (/^Key[A-Z]$/.test(event.code)) key = event.code.slice(3)
