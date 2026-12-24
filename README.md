@@ -309,3 +309,16 @@ This build does not provide in-game shortcuts, clipboard-driven price checks,
 screen/OCR scanning, automatic in-game filter reload, the bundled Windows
 Path of Building runtime or Windows Store/GitHub executable updates. Some
 shared settings pages still show controls for Windows integrations.
+
+### macOS builds on GitHub Actions
+
+**Build macOS** builds and tests the Apple Silicon app on every push to
+`macos-arm64` and every pushed `macos-v*` tag. To try a feature branch,
+open **Actions → Build macOS → Run workflow**, keep the workflow on the
+default branch, and enter the feature branch in **Branch, tag or commit to build**.
+
+Download the ready-to-unzip app from the run's **Artifacts** section within
+14 days. The run summary records the source commit and SHA-256 checksum.
+For a release, tag the port commit (for example, `macos-v2.31.2-r1`), push that
+tag to the fork, and test the ZIP from the tag's run in the game. Attach that
+same ZIP when publishing the GitHub release manually.

@@ -1,0 +1,67 @@
+name: Build macOS
+run-name: Build macOS arm64 · ${{ inputs.source_ref || github.ref_name }}
+
+on:
+  push:
+    branches: [macos-arm64]
+    tags: ['macos-v*']
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch, tag or commit to build
+        required: true
+        default: macos-arm64
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build Apple Silicon app
+        run: ./build/darwin/build.sh
+
+      - name: Check frontend
+        run: npm --prefix frontend run check
+
+      - name: Run Go tests
+        run: go test ./...
+
+      - name: Package and verify the downloadable app
+        run: |
+          app='MrW Overlay.app'
+          archive="bin/MrW-Overlay-macos-arm64-$(git rev-parse --short=12 HEAD).zip"
+          ditto -c -k --sequesterRsrc --keepParent "bin/$app" "$archive"
+          unpacked=$(mktemp -d)
+          ditto -x -k "$archive" "$unpacked"
+          binary="$unpacked/$app/Contents/MacOS/poe2filter"
+          test -x "$binary"
+          test "$(lipo -archs "$binary")" = arm64
+          codesign --verify --strict --verbose=2 "$unpacked/$app"
+          git rev-parse HEAD >> "$GITHUB_STEP_SUMMARY"
+          shasum -a 256 "$archive" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: bin/MrW-Overlay-macos-arm64-*.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
