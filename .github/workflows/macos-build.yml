@@ -3,7 +3,6 @@ run-name: Build macOS arm64 · ${{ inputs.source_ref || github.ref_name }}
 
 on:
   push:
-    branches: [macos-arm64]
     tags: ['macos-v*']
   workflow_dispatch:
     inputs:
