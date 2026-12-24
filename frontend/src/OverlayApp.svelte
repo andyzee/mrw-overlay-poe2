@@ -8,16 +8,20 @@
   import FilterVerdict from './lib/FilterVerdict.svelte'
   import HidePanel from './lib/HidePanel.svelte'
   import ExoticAdd from './lib/ExoticAdd.svelte'
-  import type { ExoticCandidate, FilterExplanation } from '../bindings/poe2filter/internal/app/models'
+  import type { AnointQuote, ExoticCandidate, FilterExplanation } from '../bindings/poe2filter/internal/app/models'
   import QuotaBadge from './lib/QuotaBadge.svelte'
   import OverlayItemCard from './lib/OverlayItemCard.svelte'
   import BuildImpact from './lib/BuildImpact.svelte'
+  import AnointCard from './lib/AnointCard.svelte'
   import { followBuildStatus } from './lib/buildStatus.svelte'
   import { isGear } from './lib/buildFormat'
   import TradeResults from './lib/TradeResults.svelte'
   import { t } from './lib/i18n.svelte'
   import { followAppLanguage } from './lib/windowLang'
+  import { needsUniqueSelection, onlyUnique, uniquesOnBase } from './lib/unidentifiedUnique'
   import { aboveNormalQuality, applyPreset, isCraftBase, presetsFor, startFor, searchesBase, searchesRequirement, type PricePreset } from './lib/pricePreset'
+  import { itemFeed } from './lib/itemFeed'
+  import { keyName } from './lib/hotkey'
   import { searchedStats, allOn, modifiableFilters, buildRequest, categoryFor, choicesFor, isGem, propertyFiltersFor, resetChoiceRanges, resetPropertyRanges, type ItemToggles, type ModChoice, type PropertyFilter } from './lib/overlayQuery'
 
   let item = $state<Item | null>(null)
@@ -33,6 +37,8 @@
   let result = $state<Evaluation | null>(null)
   // What the written loot filter does with the item (null while unknown).
   let explain = $state<FilterExplanation | null>(null)
+  // The anoint of a price-checked amulet with what it costs now.
+  let anoint = $state<AnointQuote | null>(null)
   // What of the item can go to the Exotic group (base, named modifiers).
   let exoticCandidates = $state<ExoticCandidate[]>([])
   // "hide" when the item came with the hide shortcut (Alt+H).
@@ -92,15 +98,7 @@
   type MetaFilterField = 'enabled' | 'min' | 'max'
   type StateFilterID = 'fractured' | 'corrupted' | 'twiceCorrupted' | 'mirrored' | 'sanctified' | 'unidentified'
 
-  const unidentifiedCandidates = $derived.by(() => {
-    if (!item || !needsUniqueSelection(item)) return []
-    const seen = new Set<string>()
-    return (catalog?.items ?? []).flatMap((group) => group.entries ?? []).filter((entry) => {
-      if (!entry.name || entry.type !== item?.baseType || seen.has(entry.name)) return false
-      seen.add(entry.name)
-      return true
-    })
-  })
+  const unidentifiedCandidates = $derived(item && needsUniqueSelection(item) ? uniquesOnBase(catalog, item.baseType) : [])
 
   // Unique art by name (from the price snapshot), so the candidates of an
   // unidentified unique can be told apart by their look, as in game.
@@ -109,10 +107,6 @@
     if (!unidentifiedCandidates.length) return
     AppService.UniqueIcons().then((icons) => { uniqueIcons = icons ?? {} }).catch(() => {})
   })
-
-  function needsUniqueSelection(value: Item): boolean {
-    return value.unidentified && value.rarity === 'unique' && !value.name
-  }
 
   // Boss keys, splinters, omens and other bulk items trade only on the
   // in-game currency exchange (Ange), which no API shows; the few trade site
@@ -172,6 +166,7 @@
     item = snap.item
     loadQuote(snap.item)
     loadExplain(snap.item)
+    loadAnoint(snap.item)
     choices = choicesFor(snap.item, false)
     propertyFilters = propertyFiltersFor(snap.item)
     applyPreset(preset, snap.item, choices, propertyFilters)
@@ -200,9 +195,25 @@
     requiredLevelMin = undefined
     requiredLevelMax = snap.item.requiredLevel || undefined
     // The hide window only needs the filter's answer, not a trade search.
-    if (!needsUniqueSelection(snap.item) && mode !== 'hide') queueEvaluate(40)
+    if (mode === 'hide') return
+    // A base with a single unique leaves nothing to ask.
+    const only = onlyUnique(catalog, snap.item)?.name
+    if (only) item = { ...snap.item, name: only }
+    if (!needsUniqueSelection(snap.item) || only) queueEvaluate(40)
   }
 
+
+  // An amulet's anoint is its "Allocates #" enchant; the stat's option names
+  // the passive whatever language the game runs in.
+  function loadAnoint(value: Item) {
+    anoint = null
+    const stat = (value.mods ?? []).find((mod) => mod.type === 'enchant' && mod.statId.startsWith('enchant.stat_2954116742|'))
+    if (!stat) return
+    const raw = value.raw
+    AppService.AnointOf(stat.statId).then((quote) => {
+      if (item?.raw === raw) anoint = quote
+    }).catch(() => {})
+  }
 
   function loadExplain(value: Item) {
     explain = null
@@ -230,16 +241,21 @@
   }
 
   onMount(() => {
+    const items = itemFeed<Snapshot>(accept)
     Promise.all([AppService.GetTradeCatalog(), AppService.GetOverlaySnapshot(), AppService.GetOverlaySettings()]).then(([loadedCatalog, snap, settings]) => {
       priceStart = settings?.price_start ?? {}
       catalog = loadedCatalog
-      accept(snap)
-    }).catch((e) => (error = cleanError(e)))
-    const off = Events.On('overlay-item', (event) => accept(event.data as Snapshot))
+      items.load(snap)
+    }).catch(async (e) => {
+      // Without the lists the item is still shown.
+      try { items.load(await AppService.GetOverlaySnapshot()) } catch { /* the error below says why */ }
+      error = cleanError(e)
+    })
+    const off = Events.On('overlay-item', (event) => items.sent(event.data as Snapshot))
     const offStart = Events.On('price-start', (event) => (priceStart = (event.data as typeof priceStart) ?? {}))
     const offLang = followAppLanguage()
     followBuildStatus()
-    AppService.GetOverlaySettings().then((s) => { if (s?.hotkey) hotkey = s.hotkey }).catch(() => {})
+    AppService.GetOverlaySettings().then((s) => { hotkey = keyName(s?.hotkey, hotkey) }).catch(() => {})
     const openTrade = (event: Event) => AppService.OpenTradePage((event as CustomEvent<string>).detail)
     window.addEventListener('open-trade', openTrade)
     // The trade site's lists are fetched again while the app stays open.
@@ -468,6 +484,7 @@
           footer={isGear(item.class) ? buildImpact : undefined}
         />
         {/if}
+        {#if anoint && !exchangeId}<AnointCard {anoint} />{/if}
         {#if explain && !exchangeId}<FilterVerdict {explain} {worthEx} />{/if}
         {#if exoticCandidates.length && !exchangeId}<ExoticAdd candidates={exoticCandidates} />{/if}
       {#if !exchangeId}

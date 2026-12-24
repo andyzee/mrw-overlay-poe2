@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as anoint$0 from "../anoint/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as campaign$0 from "../campaign/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -27,7 +30,19 @@ import * as pob$0 from "../pob/models.js";
 import * as prices$0 from "../prices/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as publiccarry$0 from "../publiccarry/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as publiccraft$0 from "../publiccraft/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as publicfarm$0 from "../publicfarm/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as publicprofile$0 from "../publicprofile/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as ritual$0 from "../ritual/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as speedrun$0 from "../speedrun/models.js";
@@ -37,6 +52,36 @@ import * as trade$0 from "../trade/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as tradehistory$0 from "../tradehistory/models.js";
+
+/**
+ * AnointQuote is the anoint of one amulet with its cost, and the Divine
+ * rate to show it with.
+ */
+export interface AnointQuote {
+    "id": number;
+    "name": string;
+    "stats": string[] | null;
+    "recipe": string[] | null;
+    "totalEx": number;
+    "complete": boolean;
+    "emotions": anoint$0.EmotionPrice[] | null;
+    "divineEx": number;
+}
+
+/**
+ * AnointSheet is the anoint lookup's list: every passive an amulet can be
+ * anointed with and what its three emotions cost at the filter's prices.
+ * Emotions are the thirteen emotions with their prices; a passive names its
+ * three by their keys. Game is the game version the recipes were read from.
+ */
+export interface AnointSheet {
+    "notables": anoint$0.Cost[] | null;
+    "emotions": anoint$0.EmotionPrice[] | null;
+    "divineEx": number;
+    "league": string;
+    "generatedAt": string;
+    "game": string;
+}
 
 export interface BrowserLinkStatus {
     "state": string;
@@ -92,6 +137,25 @@ export interface CampaignStatusView {
 }
 
 /**
+ * CarryBoard is what the board offers to choose from.
+ */
+export interface CarryBoard {
+    /**
+     * of services, each with its own
+     */
+    "kinds": publiccarry$0.Kind[] | null;
+    "currencies": string[] | null;
+
+    /**
+     * vouches each level takes
+     */
+    "levels": number[] | null;
+    "colors": string[] | null;
+    "frames": string[] | null;
+    "titles": string[] | null;
+}
+
+/**
  * ChromiumBrowser is an installed Chromium-based browser the extension can
  * be loaded into (unpacked, from its extensions page in developer mode).
  */
@@ -104,6 +168,14 @@ export interface ChromiumBrowser {
      */
     "page": string;
     "default": boolean;
+}
+
+/**
+ * CopiedItem is a tablet or waystone read from an item's copied text.
+ */
+export interface CopiedItem {
+    "item": publicfarm$0.Item;
+    "texts": { [_ in string]?: string } | null;
 }
 
 /**
@@ -272,6 +344,8 @@ export interface ExpeditionPrice {
  * ends on the right (physical pixels of the game's client area) and the
  * Divine rate for the amounts. Message is "notFound" when no panel was read,
  * "error" when the screen could not be read. Seq changes with every read.
+ * GameW and GameH are the size of the game's client area in physical pixels:
+ * the game draws its panels to that size, and the labels are sized by it.
  * 
  * The same read may find the Well of Souls window instead: Well are then its
  * tier labels, PanelRight where its options' panel ends, WellSpan set when a
@@ -289,6 +363,27 @@ export interface ExpeditionView {
     "well": WellLabel[] | null;
     "wellSpan": boolean;
     "stash": StashLabel[] | null;
+
+    /**
+     * Ritual is set when the read found a Ritual's Favours window instead:
+     * the list of the favours looked at (see RitualView).
+     */
+    "ritual": RitualView | null;
+    "gameW": number;
+    "gameH": number;
+}
+
+/**
+ * FarmAffix is a modifier an item rolls, with the range of its rolls (both
+ * 0: it has none), or a waystone's total (Side "total"), whose range is not
+ * known.
+ */
+export interface FarmAffix {
+    "stat": string;
+    "text": string;
+    "side": string;
+    "min": number;
+    "max": number;
 }
 
 /**
@@ -297,6 +392,16 @@ export interface ExpeditionView {
 export interface FarmBest {
     "name": string;
     "valueEx": number;
+}
+
+/**
+ * FarmItem is a tablet or waystone the share form offers: its base, the
+ * unique ones on it and the modifiers it rolls.
+ */
+export interface FarmItem {
+    "base": string;
+    "uniques": string[] | null;
+    "affixes": FarmAffix[] | null;
 }
 
 /**
@@ -609,6 +714,18 @@ export interface Meta {
 }
 
 /**
+ * OwnCarry is the player's side of the board: the account the card shows as
+ * its carrier ("" when not connected), the card when there is one, a
+ * character's name to begin with, and whether the player is carrying now.
+ */
+export interface OwnCarry {
+    "account": string;
+    "card": publiccarry$0.Listing | null;
+    "character": string;
+    "on": boolean;
+}
+
+/**
  * PublishInfo is what the publish form needs about one profile.
  */
 export interface PublishInfo {
@@ -631,6 +748,45 @@ export interface PublishInfo {
      * Followed is true for a followed profile, which cannot be published.
      */
     "followed": boolean;
+}
+
+/**
+ * RitualView is the list of a Ritual's favours: each favour looked at with
+ * the shortcut, the best worth per 1,000 Tribute first, and the Tribute the
+ * player has. Last names the favour just looked at. Note is "hover" when the
+ * window is open but no favour was under the cursor, "unread" when a favour
+ * was but its name could not be read. ClearKey is the shortcut that empties
+ * the list.
+ */
+export interface RitualView {
+    "entries": ritual$0.Entry[] | null;
+    "available": number;
+    "basketEx": number;
+    "basketCost": number;
+    "last": string;
+    "note": string;
+    "clearKey": string;
+}
+
+/**
+ * SharedCraft is a craft opened for reading. Document is its checked JSON,
+ * for the craft page to read (sharedoc.mjs).
+ */
+export interface SharedCraft {
+    "listing": publiccraft$0.Listing;
+    "document": string;
+}
+
+/**
+ * SharedFarm is a farm opened for reading. Texts are the wordings of its
+ * items' modifiers by their stat, as the trade site has them; Filter is the
+ * author's public filter profile, when it still is one.
+ */
+export interface SharedFarm {
+    "listing": publicfarm$0.Listing;
+    "document": publicfarm$0.Document;
+    "texts": { [_ in string]?: string } | null;
+    "filter": publicprofile$0.Listing | null;
 }
 
 /**

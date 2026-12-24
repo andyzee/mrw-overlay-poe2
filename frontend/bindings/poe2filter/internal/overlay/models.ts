@@ -215,6 +215,38 @@ export interface ItemProperty {
     "value": string;
 }
 
+/**
+ * RateRow is one currency of a RateSheet.
+ */
+export interface RateRow {
+    "name": string;
+    "image": string;
+    "valueEx": number;
+}
+
+/**
+ * RateSheet is the price list's basic currencies in Exalted Orbs, with the
+ * three currencies listings are priced in set apart, for a window that
+ * converts between them.
+ */
+export interface RateSheet {
+    "league": string;
+    "generatedAt": string;
+    "divineEx": number;
+    "chaosEx": number;
+
+    /**
+     * Main holds Divine, Chaos and Exalted, in that order, each only when its
+     * rate is known.
+     */
+    "main": RateRow[] | null;
+
+    /**
+     * Rows are the other basic currencies, dearest first.
+     */
+    "rows": RateRow[] | null;
+}
+
 export interface SavedSearch {
     "id": string;
     "name": string;
@@ -285,6 +317,13 @@ export interface Settings {
      */
     "chat_enabled": boolean;
     "chat_commands": ChatCommand[] | null;
+
+    /**
+     * LightVersion takes a window out of memory a minute after it is closed;
+     * off (the default), every window opened stays in memory and opens at
+     * once.
+     */
+    "light_version": boolean;
 
     /**
      * PanelHotkey opens the main panel, as a click on the tray icon does.

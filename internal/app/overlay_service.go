@@ -109,6 +109,16 @@ func (s *AppService) QuoteCurrency(name string) overlay.CurrencyQuote {
 	return overlay.QuoteCurrency(s.eng.Prices(), name)
 }
 
+// CurrencyRates lists the basic currencies of the filter's price snapshot and
+// the rates between the three that listings are priced in.
+func (s *AppService) CurrencyRates() overlay.RateSheet {
+	var icons []overlay.CurrencyEntry
+	if catalog, err := s.overlayCatalog.Load(context.Background()); err == nil {
+		icons = catalog.Currencies
+	}
+	return overlay.Rates(s.eng.Prices(), icons)
+}
+
 // UniqueIcons maps unique names to their art, from the last price snapshot
 // (poe.ninja sends an icon with each unique). An unidentified unique shows
 // these so the player can tell the candidates apart by their look.
@@ -283,6 +293,7 @@ func (s *AppService) evaluateOverlayFresh(in trade.EvaluateRequest) (trade.Evalu
 	if err == nil {
 		s.rememberSearchLang(result.SearchID, in.Lang)
 		s.tagListingStats(result.Listings)
+		s.learnPictures(result.Listings, in.Lang)
 		result.SignedIn = s.overlayClient.SignedIn()
 		return result, nil
 	}
@@ -325,6 +336,7 @@ func (s *AppService) FetchOverlayListings(searchID string, ids []string) ([]trad
 	switch {
 	case err == nil:
 		s.tagListingStats(listings)
+		s.learnPictures(listings, s.searchLang(searchID))
 		return listings, nil
 	case errors.As(err, &apiErr) && apiErr.Status == 429:
 		return nil, errors.New(i18n.T("overlay.err.fetchLimit"))
@@ -464,11 +476,8 @@ func (s *AppService) HideMarket() {
 }
 
 func (s *AppService) ShowMarket() {
-	if s.marketWindow == nil {
-		return
-	}
-	s.marketWindow.EmitEvent("overlay-query", s.GetOverlayDraft())
-	s.showMarketWindow()
+	draft := s.GetOverlayDraft()
+	s.showMarketWindow(&draft)
 }
 
 func (s *AppService) ShowMarketWithQuery(in trade.EvaluateRequest) {
@@ -476,11 +485,7 @@ func (s *AppService) ShowMarketWithQuery(in trade.EvaluateRequest) {
 	s.overlayDraft = in
 	s.marketSnapshot = nil
 	s.overlayMu.Unlock()
-	if s.marketWindow == nil {
-		return
-	}
-	s.marketWindow.EmitEvent("overlay-query", in)
-	s.showMarketWindow()
+	s.showMarketWindow(&in)
 }
 
 // PreviewOverlay opens the compact window without touching the clipboard. It
@@ -674,7 +679,17 @@ func (s *AppService) showOverlaySnapshot(snap overlay.Snapshot) {
 		return
 	}
 	inGame := overlay.IsGameWindow(overlay.ForegroundWindow())
-	s.confineWindows()
+	s.pages.with(s.overlayWindow, func() { s.openOverlay(inGame) })
+}
+
+// openOverlay shows the price window with the item read last. inGame tells
+// that it was asked for in the game: should the player have left the game
+// while the window was being made, it stays closed.
+func (s *AppService) openOverlay(inGame bool) {
+	if inGame && !s.stillInGame() {
+		return
+	}
+	snap := s.GetOverlaySnapshot()
 	// An exchange item shows only its worth card, so the window opens short
 	// (the page then fits it to the card with FitOverlay).
 	height := overlayHeight
@@ -689,7 +704,7 @@ func (s *AppService) showOverlaySnapshot(snap overlay.Snapshot) {
 	s.overlayMu.Unlock()
 	s.applyOverlayScale()
 	s.positionOverlayWindow(s.overlayWindow)
-	s.overlayWindow.EmitEvent("overlay-item", snap)
+	s.overlayWindow.tell("overlay-item", snap)
 	if !inGame {
 		s.overlayWindow.Show()
 		s.overlayWindow.Focus()
@@ -701,6 +716,13 @@ func (s *AppService) showOverlaySnapshot(snap overlay.Snapshot) {
 	overlay.ShowQuietly(uintptr(s.overlayWindow.NativeWindow()))
 	s.overlayWindow.Show()
 	go s.closeQuietOverlay(s.quietShown.Add(1))
+}
+
+// stillInGame tells whether the game, or one of the app's small windows over
+// it, is in front; no window is for a moment while another one takes over.
+func (s *AppService) stillInGame() bool {
+	front := overlay.ForegroundWindow()
+	return front == 0 || overlay.IsGameWindow(front) || s.overGame(front)
 }
 
 const quietEscape = "Escape"
@@ -756,27 +778,13 @@ func (s *AppService) anchorScreen() *application.Screen {
 	return s.app.Screen.GetPrimary()
 }
 
-func (s *AppService) positionOverlayWindow(window application.Window) {
+func (s *AppService) positionOverlayWindow(window *page) {
 	if screen := s.anchorScreen(); screen != nil {
 		window.SetScreen(screen)
 	}
 	// PlaceInGame centres it. Wails' own Center would also make the window
 	// the active one, hidden or not, and take the keyboard from the game.
 	overlay.PlaceInGame(uintptr(window.NativeWindow()), true)
-}
-
-// confineWindows keeps the overlay and market inside the game window while
-// they are dragged. The window procedure must be replaced on the UI thread.
-func (s *AppService) confineWindows() {
-	s.confineOnce.Do(func() {
-		application.InvokeSync(func() {
-			for _, w := range []application.Window{s.overlayWindow, s.marketWindow, s.craftWindow, s.expeditionWindow} {
-				if w != nil {
-					overlay.Confine(uintptr(w.NativeWindow()))
-				}
-			}
-		})
-	})
 }
 
 // watchGameFocus hides the overlay windows when the user switches from the
@@ -796,17 +804,12 @@ func (s *AppService) watchGameFocus() {
 		if game || overlay.WindowPID(fg) == own {
 			continue
 		}
-		for _, w := range []application.Window{s.overlayWindow, s.marketWindow, s.craftWindow, s.expeditionWindow, s.earningsWindow} {
-			if w == s.earningsWindow && s.earningsPlacing.Load() {
-				continue // being dragged into place from the tracker
-			}
+		for _, w := range s.pages.hiding() {
 			if w == s.expeditionWindow {
 				s.hideExpedition() // drops the labels before the window goes
 				continue
 			}
-			if w != nil && w.IsVisible() {
-				w.Hide()
-			}
+			w.Hide()
 		}
 	}
 }
@@ -824,15 +827,24 @@ func (s *AppService) toggleMarketFromHotkey() {
 		s.marketWindow.Hide()
 		return
 	}
-	s.showMarketWindow()
+	s.showMarketWindow(nil)
 }
 
-func (s *AppService) showMarketWindow() {
+// showMarketWindow opens the market, with the search query when one is sent
+// to it.
+func (s *AppService) showMarketWindow(query *trade.EvaluateRequest) {
 	if s.marketWindow == nil {
 		return
 	}
+	s.pages.with(s.marketWindow, func() {
+		if query != nil {
+			s.marketWindow.tell("overlay-query", *query)
+		}
+		s.placeMarketWindow()
+	})
+}
 
-	s.confineWindows()
+func (s *AppService) placeMarketWindow() {
 	screen := s.anchorScreen()
 	if screen != nil {
 		s.overlayMu.RLock()
@@ -1068,12 +1080,13 @@ func (s *AppService) applyOverlayScale() {
 	s.overlayMu.RUnlock()
 	area := s.windowArea()
 	scale := overlayScaleFor(settings, area)
-	if s.overlayWindow != nil {
+	// A window not made yet gets its size and zoom when it opens.
+	if s.overlayWindow != nil && s.pages.isReady(s.overlayWindow) {
 		s.overlayWindow.SetSize(int(overlayWidth*scale), overlayWindowHeight(area, s.currentOverlayHeight(), scale))
 		overlay.PlaceInGame(uintptr(s.overlayWindow.NativeWindow()), false)
 		s.setWindowZoom(s.overlayWindow, scale)
 	}
-	if s.marketWindow != nil {
+	if s.marketWindow != nil && s.pages.isReady(s.marketWindow) {
 		// A larger UI size widens the window with its contents.
 		if screen := s.anchorScreen(); screen != nil && s.marketWindow.IsVisible() {
 			b := s.marketWindow.Bounds()
@@ -1084,7 +1097,7 @@ func (s *AppService) applyOverlayScale() {
 		}
 		s.setWindowZoom(s.marketWindow, marketScaleFor(settings, area))
 	}
-	if s.craftWindow != nil {
+	if s.craftWindow != nil && s.pages.isReady(s.craftWindow) {
 		s.setWindowZoom(s.craftWindow, craftScaleFor(settings, area))
 	}
 }
@@ -1092,7 +1105,7 @@ func (s *AppService) applyOverlayScale() {
 // setWindowZoom scales a window's page. WebView2's zoom, as Wails sets it,
 // never goes below 1 (smaller values silently become 1), so the part under
 // 1 is applied by the page itself as CSS zoom; see UIZoom.
-func (s *AppService) setWindowZoom(w application.Window, scale float64) {
+func (s *AppService) setWindowZoom(w *page, scale float64) {
 	if w == nil {
 		return
 	}
@@ -1104,8 +1117,7 @@ func (s *AppService) setWindowZoom(w application.Window, scale float64) {
 	}
 	s.pageZoom[w.Name()] = css
 	s.zoomMu.Unlock()
-	// Events reach every window, so each page picks its own by name.
-	w.EmitEvent("ui-zoom", map[string]any{"window": w.Name(), "zoom": css})
+	w.tell("ui-zoom", map[string]any{"window": w.Name(), "zoom": css})
 }
 
 // UIZoom is the CSS zoom a window's page applies to itself (1 = none), for a
