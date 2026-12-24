@@ -302,7 +302,7 @@ func (s *AppService) ShowTracker() {
 	if s.trackerWindow == nil {
 		return
 	}
-	s.pages.with(s.trackerWindow, func() {
+	s.withInteractivePage(s.trackerWindow, func() {
 		s.HidePanel()
 		s.trackerWindow.Show()
 		s.trackerWindow.UnMinimise()

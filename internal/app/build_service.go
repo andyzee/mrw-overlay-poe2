@@ -192,7 +192,7 @@ func (s *AppService) ShowBuild() {
 	if s.buildWindow == nil {
 		return
 	}
-	s.pages.with(s.buildWindow, s.placeBuildWindow)
+	s.withInteractivePage(s.buildWindow, s.placeBuildWindow)
 }
 
 func (s *AppService) placeBuildWindow() {

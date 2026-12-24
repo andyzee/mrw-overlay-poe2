@@ -142,6 +142,7 @@ type AppService struct {
 	craftWindow    *page
 	marketSnapshot *overlay.Snapshot
 	settingsWindow *page
+	macPage        atomic.Pointer[macPageRequest]
 	overlayHotkey  string
 	rebindOverlay  func(old, next overlay.Settings) error
 	hotkeyCapture  bool
@@ -325,7 +326,7 @@ func (s *AppService) ServiceStartup(ctx context.Context, _ application.ServiceOp
 			s.campaignAreaEntered(a)
 		})
 		if runtime.GOOS == "darwin" {
-			go s.watchMacPriceShortcut(ctx)
+			go s.watchMacGameShortcuts(ctx)
 			if path, err := os.ReadFile(filepath.Join(s.meta.DataDir, "game-log-path")); err == nil && filepath.IsAbs(string(path)) {
 				s.gameLog.Store(string(path))
 				s.whispers.Follow(string(path))
@@ -454,7 +455,7 @@ func (s *AppService) ShowSettings(section string) {
 	if s.settingsWindow == nil {
 		return
 	}
-	s.pages.with(s.settingsWindow, func() {
+	s.withInteractivePage(s.settingsWindow, func() {
 		if section != "" {
 			s.settingsWindow.tell("settings-section", section)
 		}
@@ -979,12 +980,14 @@ func (s *AppService) showPanel() {
 	if s.tray == nil {
 		return
 	}
-	s.pages.with(s.panel, func() {
+	s.withInteractivePage(s.panel, func() {
 		// Its size again, for the screen it is on: a hidden window keeps the
 		// pixel size it was made with, so one made at 150% stayed half again
 		// too large on a 100% screen, its page filling only part of it.
 		s.panel.SetSize(panelWidth, panelHeight)
-		if err := s.tray.PositionWindow(s.panel.window(), panelGap); err != nil {
+		if current := s.macPage.Load(); current != nil && current.screen != nil {
+			s.panel.SetScreen(current.screen)
+		} else if err := s.tray.PositionWindow(s.panel.window(), panelGap); err != nil {
 			log.Printf("tray panel: %v", err)
 		}
 		s.panel.Show()

@@ -107,7 +107,7 @@ func (s *AppService) showCraftWindow(item *overlay.Item) {
 	if s.craftWindow == nil {
 		return
 	}
-	s.pages.with(s.craftWindow, func() {
+	s.withInteractivePage(s.craftWindow, func() {
 		if item != nil {
 			s.craftWindow.tell("craft-import", craftImportOf(*item))
 		}

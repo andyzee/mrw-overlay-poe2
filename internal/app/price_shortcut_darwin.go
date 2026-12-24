@@ -5,6 +5,7 @@ package app
 #cgo LDFLAGS: -framework AppKit -framework CoreGraphics
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
+#import <objc/runtime.h>
 
 static pid_t frontGamePID(void) {
 	@autoreleasepool {
@@ -34,6 +35,32 @@ static bool postGameCopy(void) {
 	return ready;
 }
 
+// Save the desktop presentation before borrowing this window for a game Space.
+static char desktopPresentation;
+static void gamePresentation(void *handle, bool game) {
+	NSPanel *panel = (NSPanel *)handle;
+	if (!panel) return;
+	NSArray *previous = objc_getAssociatedObject(panel, &desktopPresentation);
+	if (game) {
+		if (!previous) objc_setAssociatedObject(panel, &desktopPresentation,
+			@[@(panel.collectionBehavior), @(panel.level)], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+		panel.level = NSFloatingWindowLevel;
+	} else if (previous) {
+		panel.collectionBehavior = [previous[0] unsignedIntegerValue];
+		panel.level = [previous[1] integerValue];
+		objc_setAssociatedObject(panel, &desktopPresentation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	}
+}
+// Wails IsVisible reports occlusion, which can lag behind orderFront or
+// briefly change during a Space transition. Check actual window ordering.
+static bool pageOrdered(void *handle) {
+    return [(NSWindow *)handle isVisible];
+}
+static void activateDesktop(void) {
+	[NSApp activateIgnoringOtherApps:YES];
+}
+
 static long pasteboardChangeCount(void) {
 	@autoreleasepool {
 		return [NSPasteboard generalPasteboard].changeCount;
@@ -54,6 +81,7 @@ import "C"
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -87,28 +115,104 @@ func macAccelerator(key string) string {
 	return strings.Join(parts, "+")
 }
 
-func (s *AppService) macPriceKey() string {
+type macShortcuts struct {
+	price string
+	panel string
+}
+
+func (s *AppService) macShortcutKeys(gameActive bool) macShortcuts {
 	s.overlayMu.RLock()
-	// The shortcut recorder belongs to the settings app. The frontmost-game
-	// check also releases the shortcut whenever that recorder can receive input.
-	enabled := s.overlaySettings.Enabled
-	key := s.overlaySettings.Hotkey
-	s.overlayMu.RUnlock()
-	if enabled && C.frontGamePID() != 0 {
-		return macAccelerator(key)
+	defer s.overlayMu.RUnlock()
+	if !gameActive || s.hotkeyCapture {
+		return macShortcuts{}
 	}
-	return ""
+	settings := s.overlaySettings
+	keys := macShortcuts{panel: macAccelerator(settings.PanelHotkey)}
+	if settings.Enabled {
+		// Older profiles were allowed to use the panel key for price checking.
+		if strings.EqualFold(settings.Hotkey, settings.PanelHotkey) {
+			keys.panel = ""
+		}
+		if s.macPage.Load() == nil {
+			keys.price = macAccelerator(settings.Hotkey)
+		}
+	}
+	return keys
+}
+
+// withInteractivePage keeps desktop launches in the desktop flow. In the game
+// only the last requested page may appear, even if an older WebView loads last.
+func (s *AppService) withInteractivePage(pg *page, show func()) {
+	if s.app == nil {
+		s.pages.with(pg, show)
+		return
+	}
+	application.InvokeSync(func() {
+		s.dismissMacPage()
+		if C.frontGamePID() == 0 {
+			s.pages.with(pg, func() {
+				application.InvokeSync(func() {
+					if s.macPage.Load() == nil {
+						C.activateDesktop()
+						show()
+					}
+				})
+			})
+			return
+		}
+		next := &macPageRequest{page: pg, screen: macPointerScreen(s.app)}
+		s.macPage.Store(next)
+		s.HideOverlay()
+		s.pages.with(pg, func() {
+			application.InvokeSync(func() {
+				if s.macPage.Load() != next || C.frontGamePID() == 0 {
+					return
+				}
+				C.gamePresentation(pg.NativeWindow(), true)
+				if next.screen != nil {
+					pg.SetScreen(next.screen)
+				}
+				show()
+				next.shown = true
+			})
+		})
+	})
+}
+
+// Called on the main thread. Clear the request before hiding, including
+// when the page is still loading and has no window to hide yet.
+func (s *AppService) dismissMacPage() {
+	if current := s.macPage.Swap(nil); current != nil && current.shown {
+		current.page.Hide()
+		if current.page == s.settingsWindow {
+			_ = s.SetHotkeyCapture(false)
+		}
+		C.gamePresentation(current.page.NativeWindow(), false)
+	}
+}
+
+func (s *AppService) showMacPriceSnapshot(snap overlay.Snapshot) {
+	s.setOverlaySnapshot(snap)
+	s.pages.with(s.overlayWindow, func() {
+		application.InvokeSync(func() {
+			if s.macShortcutKeys(C.frontGamePID() != 0).price != "" {
+				s.openOverlay(false)
+			}
+		})
+	})
 }
 
 // Only the registered shortcut reads the pasteboard. Switching apps releases
 // the key and invalidates any catalog lookup still in flight.
-func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
+func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 	tick := time.NewTicker(150 * time.Millisecond)
 	defer tick.Stop()
 	press := make(chan string, 1)
 	var pending <-chan overlay.Snapshot
 	var lastCopy C.long
-	var wanted string
+	var wanted, panelKey string
+	var panelBound bool
+	panelPress := make(chan string, 1)
 	var bound, opened, askedPermission bool
 	var cancelRead context.CancelFunc
 	defer func() {
@@ -120,17 +224,58 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return // Wails releases its shortcuts on shutdown.
+		case key := <-panelPress:
+			if !panelBound || key != panelKey || key != s.macShortcutKeys(C.frontGamePID() != 0).panel {
+				continue
+			}
+			application.InvokeSync(func() {
+				if s.macPage.Load() != nil {
+					s.dismissMacPage()
+				} else {
+					s.showPanel()
+				}
+			})
 		case <-tick.C:
-			key := s.macPriceKey()
+			if s.macPage.Load() != nil {
+				application.InvokeSync(func() {
+					if view := s.macPage.Load(); view != nil && (C.frontGamePID() == 0 || view.shown && !bool(C.pageOrdered(view.page.NativeWindow()))) {
+						s.dismissMacPage()
+					}
+				})
+			}
+			keys := s.macShortcutKeys(C.frontGamePID() != 0)
+			panel := keys.panel
+			if panel != panelKey && panelBound {
+				_ = s.app.GlobalShortcut.Unregister(panelKey)
+				panelBound = false
+			}
+			// Release the old price registration before binding a reassigned panel key.
+			key := keys.price
+			if key != wanted && bound {
+				_ = s.app.GlobalShortcut.Unregister(wanted)
+				bound = false
+			}
+			if panel != panelKey {
+				panelKey = panel
+				if panel != "" {
+					err := s.app.GlobalShortcut.Register(panel, func() {
+						select {
+						case panelPress <- panel:
+						default:
+						}
+					})
+					panelBound = err == nil
+					if err != nil {
+						log.Printf("panel shortcut %s: %v", panel, err)
+					}
+				}
+			}
 			if key == wanted {
 				continue
 			}
 			if cancelRead != nil {
 				cancelRead()
 				cancelRead = nil
-			}
-			if bound {
-				_ = s.app.GlobalShortcut.Unregister(wanted)
 			}
 			if opened {
 				s.HideOverlay()
@@ -147,13 +292,13 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 				}
 			})
 			if err != nil {
-				s.showOverlaySnapshot(overlay.Snapshot{Error: err.Error()})
+				s.showMacPriceSnapshot(overlay.Snapshot{Error: err.Error()})
 				opened = true
 			} else {
 				bound = true
 			}
 		case key := <-press:
-			if key != wanted || !bound || key != s.macPriceKey() {
+			if key != wanted || !bound || key != s.macShortcutKeys(C.frontGamePID() != 0).price {
 				continue
 			}
 			before := C.pasteboardChangeCount()
@@ -167,7 +312,7 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 					opened = false
 					continue
 				}
-				s.showOverlaySnapshot(overlay.Snapshot{Error: i18n.T("overlay.macCopyAccess")})
+				s.showMacPriceSnapshot(overlay.Snapshot{Error: i18n.T("overlay.macCopyAccess")})
 				opened = true
 				if !askedPermission {
 					askedPermission = true
@@ -205,7 +350,7 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 		case snap := <-pending:
 			cancelRead()
 			cancelRead, pending = nil, nil
-			if !bound || wanted != s.macPriceKey() {
+			if !bound || wanted != s.macShortcutKeys(C.frontGamePID() != 0).price {
 				continue
 			}
 			if opened && s.overlayWindow.IsVisible() && snap.Item != nil {
@@ -216,7 +361,7 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 					continue
 				}
 			}
-			s.showOverlaySnapshot(snap)
+			s.showMacPriceSnapshot(snap)
 			opened = true
 		}
 	}
