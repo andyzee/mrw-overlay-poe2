@@ -8,6 +8,7 @@ import (
 	"log"
 	"maps"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -692,7 +693,11 @@ func (s *AppService) showOverlaySnapshot(snap overlay.Snapshot) {
 	s.overlayWindow.EmitEvent("overlay-item", snap)
 	if !inGame {
 		s.overlayWindow.Show()
-		s.overlayWindow.Focus()
+		// A non-activating Mac panel can be clicked when needed. Leave keyboard
+		// focus with the game so the next copy command still reaches it.
+		if runtime.GOOS != "darwin" {
+			s.overlayWindow.Focus()
+		}
 		return
 	}
 	// The game keeps the keyboard: it then sees the Alt of the next shortcut,
@@ -757,7 +762,11 @@ func (s *AppService) anchorScreen() *application.Screen {
 }
 
 func (s *AppService) positionOverlayWindow(window application.Window) {
-	if screen := s.anchorScreen(); screen != nil {
+	screen := macPointerScreen(s.app)
+	if screen == nil {
+		screen = s.anchorScreen()
+	}
+	if screen != nil {
 		window.SetScreen(screen)
 	}
 	// PlaceInGame centres it. Wails' own Center would also make the window

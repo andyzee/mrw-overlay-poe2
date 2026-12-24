@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isMac } from './lib/platform'
   import { onMount } from 'svelte'
   import { Events } from '@wailsio/runtime'
   import { AppService } from '../bindings/poe2filter/internal/app'
@@ -53,6 +54,7 @@
     return values.length ? values[Math.floor((values.length - 1) / 2)] : 0
   })
   let searched = $state<string[]>([])
+  let evaluationVersion = 0
   let loading = $state(false)
   let error = $state('')
   // preset is what the search asks for; broad is it with ranges 10% lower.
@@ -156,6 +158,10 @@
   })
 
   function accept(snap: Snapshot) {
+    ++evaluationVersion
+    clearTimeout(evaluateTimer)
+    loading = false
+    searched = []
     error = snap.error ?? ''
     result = null
     quote = null
@@ -230,12 +236,16 @@
   }
 
   onMount(() => {
+    let receivedItem = false
     Promise.all([AppService.GetTradeCatalog(), AppService.GetOverlaySnapshot(), AppService.GetOverlaySettings()]).then(([loadedCatalog, snap, settings]) => {
       priceStart = settings?.price_start ?? {}
       catalog = loadedCatalog
-      accept(snap)
-    }).catch((e) => (error = cleanError(e)))
-    const off = Events.On('overlay-item', (event) => accept(event.data as Snapshot))
+      if (!receivedItem) accept(snap)
+    }).catch((e) => { if (!receivedItem) error = cleanError(e) })
+    const off = Events.On('overlay-item', (event) => {
+      receivedItem = true
+      accept(event.data as Snapshot)
+    })
     const offStart = Events.On('price-start', (event) => (priceStart = (event.data as typeof priceStart) ?? {}))
     const offLang = followAppLanguage()
     followBuildStatus()
@@ -284,18 +294,21 @@
   }
 
   async function evaluate(refresh: boolean) {
-    if (!item || loading) return
+    if (!item) return
+    const version = ++evaluationVersion
     loading = true
     error = ''
     try {
       const request = buildRequest(item, choices, status, selectedFilters(), [], toggles)
       searched = searchedStats(request)
-      result = await AppService.EvaluateOverlay(request, refresh)
+      const evaluation = await AppService.EvaluateOverlay(request, refresh)
+      if (version === evaluationVersion) result = evaluation
     } catch (e) {
+      if (version !== evaluationVersion) return
       error = cleanError(e)
       result = null
     } finally {
-      loading = false
+      if (version === evaluationVersion) loading = false
     }
   }
 
@@ -403,8 +416,10 @@
     <strong>MrW Overlay</strong>
     {#if item}<span class="league">{mode === 'hide' ? t('hide.title') : t('ov.priceCheck', item.rarity)}</span>{/if}
     <QuotaBadge />
-    <button title={t('craft.open')} aria-label={t('craft.open')} onclick={() => AppService.ShowCraftFromOverlay()}>⚒</button>
-    <button title={t('ov.openMarket')} onclick={openMarket}>▣</button>
+    {#if !isMac}
+      <button title={t('craft.open')} aria-label={t('craft.open')} onclick={() => AppService.ShowCraftFromOverlay()}>⚒</button>
+      <button title={t('ov.openMarket')} onclick={openMarket}>▣</button>
+    {/if}
     <button title={t('window.close')} onclick={() => AppService.HideOverlay()}>×</button>
   </header>
 
@@ -512,7 +527,7 @@
     <div class="capture-error">
       <span>◇</span>
       <strong>{t('ov.cantRead')}</strong>
-      <p>{error || t('ov.hoverHint', hotkey)}</p>
+      <p>{error || (isMac ? t('hk.macPriceCopy') : t('ov.hoverHint', hotkey))}</p>
     </div>
   {/if}
 </main>
