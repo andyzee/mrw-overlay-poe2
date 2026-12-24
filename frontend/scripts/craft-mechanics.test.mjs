@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createItem, setRarity, manualAdd, candidates, applyCurrency, currencyReason, rollPools } from '../public/craft/engine.mjs';
+import { createItem, setRarity, manualAdd, candidates, applyCurrency, currencyReason, rollPools, listedPools, familyGroups } from '../public/craft/engine.mjs';
 import { omenDefinitions, omenEffects, orbOmenReason, applyOrbOmens } from '../public/craft/omens.mjs';
 import { runesFor, runeStatLines } from '../public/craft/import.mjs';
 import { craftText } from '../public/craft/trade.mjs';
@@ -119,6 +119,31 @@ test('A socketed rune adds its pool, with measured weights, to random rolls', ()
   assert.ok(pool.some(m => m.pool === 'normal'));
 });
 
+test("The base list shows a socketed rune's modifiers, in groups of their own", () => {
+  const item = { ...setRarity(createItem('Gloves_int'), 'Rare'), ilvl: 82 };
+  assert.deepEqual(listedPools(item, 'normal'), ['normal']);
+  const socketed = { ...item, runes: ['katlas-gloom'], runePools: ['decay'] };
+  assert.deepEqual(listedPools(socketed, 'normal'), ['normal', 'decay']);
+  // Any other source lists only itself, rune or not.
+  assert.deepEqual(listedPools(socketed, 'decay'), ['decay']);
+  assert.deepEqual(listedPools(socketed, 'essence'), ['essence']);
+  // The Desecrated source lists all a Desecrated modifier can become, its own first.
+  assert.deepEqual(listedPools(item, 'desecrated'), ['desecrated', 'normal']);
+  assert.deepEqual(listedPools(socketed, 'desecrated'), ['desecrated', 'normal', 'decay']);
+  const side = affix => data.mods.filter(m => m.affix === affix && listedPools(socketed, 'normal').includes(m.pool));
+  const prefix = familyGroups(side('Prefix'), ['normal', 'decay']);
+  const ignite = prefix.find(g => g.family === 'IgniteEffect');
+  assert.equal(ignite.pool, 'decay');
+  assert.deepEqual(ignite.mods.map(m => m.text).sort(), ['(20—34)% increased Ignite Magnitude', '(35—50)% increased Ignite Magnitude']);
+  assert.ok(prefix.some(g => g.pool === 'decay' && g.family === 'AilmentEffect'));
+  // The base pool's groups come first.
+  assert.ok(prefix.findIndex(g => g.pool === 'decay') > prefix.findLastIndex(g => g.pool === 'normal'));
+  // A group both pools have stays two groups, each with its own tiers.
+  const leech = familyGroups(side('Suffix'), ['normal', 'decay']).filter(g => g.family === 'LifeLeech');
+  assert.deepEqual(leech.map(g => g.pool), ['normal', 'decay']);
+  assert.ok(leech.every(g => g.mods.every(m => m.pool === g.pool)));
+});
+
 test('A copied item brings its rune and fractured affix', () => {
   const raw = 'Item Class: Gloves\nRarity: Rare\nHate Palm\nSirenscale Gloves\n--------\n20% increased Armour, Evasion and Energy Shield (rune)\nCan roll Marksman modifiers (rune)\n';
   assert.deepEqual(runesFor(raw, 'Gloves_int', runes), ['kolrs-hunt']);
@@ -161,6 +186,12 @@ test("Serle's Triumph allows a fourth suffix; Astrid's Creativity a second craft
   const once = applySpecial(five, data, perfect[1], () => 0);
   assert.match(specialReason(once, data, perfect[1]), /crafted/);
   assert.equal(specialReason({ ...once, craftedLimit: 2 }, data, perfect[1]).includes('crafted'), false);
+});
+
+test('every rune that changes a craft is socket-bound, Astrid\'s Creativity too since 1.0', async () => {
+  const { runes } = await json('special-currencies.json');
+  assert.ok(runes['astrids-creativity']);
+  assert.deepEqual(Object.values(runes).filter(r => !r.bound).map(r => r.name), []);
 });
 
 test('Crystallisation omens pick the side a Perfect essence removes from', async () => {

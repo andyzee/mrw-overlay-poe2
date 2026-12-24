@@ -113,15 +113,17 @@ type priceCardTestWindow struct {
 	height int
 }
 
-func (w *priceCardTestWindow) SetSize(_, h int) application.Window { w.height = h; return w }
-func (w *priceCardTestWindow) NativeWindow() unsafe.Pointer        { return nil }
-func (w *priceCardTestWindow) SetZoom(float64) application.Window  { return w }
-func (w *priceCardTestWindow) Name() string                        { return "overlay" }
-func (w *priceCardTestWindow) EmitEvent(string, ...any) bool       { return true }
+func (w *priceCardTestWindow) SetSize(_, h int) application.Window         { w.height = h; return w }
+func (w *priceCardTestWindow) NativeWindow() unsafe.Pointer                { return nil }
+func (w *priceCardTestWindow) SetZoom(float64) application.Window          { return w }
+func (w *priceCardTestWindow) Name() string                                { return "overlay" }
+func (w *priceCardTestWindow) DispatchWailsEvent(*application.CustomEvent) {}
 
 func TestMacPriceCardFitsDestination(t *testing.T) {
 	w := &priceCardTestWindow{}
-	s := &AppService{overlayWindow: w, overlaySettings: overlay.DefaultSettings()}
+	card := &page{name: "overlay", ready: true}
+	card.setWindow(w)
+	s := &AppService{overlayWindow: card, overlaySettings: overlay.DefaultSettings()}
 	for _, tc := range []struct{ width, height, initial, expanded int }{
 		{2560, 1440, 760, 1368},
 		{1280, 720, 612, 684},

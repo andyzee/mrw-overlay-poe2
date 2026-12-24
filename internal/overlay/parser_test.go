@@ -520,6 +520,23 @@ Attacks per Second: 2.69 (augmented)
 Item Level: 81
 --------
 Twice Corrupted`, pdps: "221.93", edps: "59.18", dps: "281.11", twice: true},
+		// Two elements share one line.
+		{raw: `Item Class: One Hand Maces
+Rarity: Rare
+Beast Smasher
+Fortified Hammer
+--------
+Physical Damage: 86-119 (augmented)
+Elemental Damage: 46-74 (cold), 6-190 (lightning)
+Critical Hit Chance: 7.50% (augmented)
+Attacks per Second: 1.30
+--------
+Item Level: 81
+--------
+{ Prefix Modifier "Polar" (Tier: 3) — Damage, Elemental, Cold, Attack }
+Adds 46(40-53) to 74(62-80) Cold Damage
+{ Desecrated Prefix Modifier "Electrocuting" (Tier: 2) — Damage, Elemental, Lightning, Attack }
+Adds 6(1-10) to 190(157-196) Lightning Damage`, pdps: "133.25", edps: "205.4", dps: "338.65"},
 	}
 	for _, c := range cases {
 		item, err := ParseItem(c.raw, Catalog{})
@@ -875,6 +892,47 @@ func TestWaystoneIsSearchedByItsTotals(t *testing.T) {
 	}
 	if len(item.Mods) != 1 || item.Mods[0].StatID == "" {
 		t.Fatalf("mods = %+v", item.Mods)
+	}
+}
+
+// A corruption can leave a waystone with more than its six modifiers. How
+// many it has is then offered, unselected and last; a modifier of two lines
+// ("Destructive") counts once.
+func TestWaystoneOffersItsModifierCountPastSix(t *testing.T) {
+	head := "Item Class: Waystones\nRarity: Rare\nTwisted Bind\nWaystone (Tier 15)\n--------\nMonster Level: 79\n" +
+		"Revives Available: 0 (augmented)\nItem Rarity: +10% (augmented)\nPack Size: +24% (augmented)\n--------\nItem Level: 81\n--------\n"
+	mods := []string{
+		"{ Prefix Modifier \"Impacting\" (Tier: 1) }\nMonsters have 100(90-100)% increased Stun Buildup\n",
+		"{ Prefix Modifier \"Destructive\" (Tier: 1) }\nMonsters have 237(200-240)% increased Critical Hit Chance\nMonsters have +21(21-25)% Critical Damage Bonus\n",
+		"{ Prefix Modifier \"Tough\" (Tier: 1) }\n25(20-25)% more Monster Life\n",
+		"{ Suffix Modifier \"of Shocking\" (Tier: 1) }\nArea has patches of Shocked Ground — Unscalable Value\n",
+		"{ Suffix Modifier \"of Hexwarding\" (Tier: 1) }\n44(50-40)% less effect of Curses on Monsters\n",
+		"{ Suffix Modifier \"of Enduring\" (Tier: 1) }\nMonsters are Armoured\n",
+		"{ Prefix Modifier \"Thunderous\" (Tier: 1) }\nMonsters deal 17(15-19)% of Damage as Extra Lightning\n",
+	}
+	read := func(raw string) (counts []ItemMod, last ItemMod) {
+		item, err := ParseItem(raw, Catalog{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mod := range item.Mods {
+			if mod.StatID == affixCountStat {
+				counts = append(counts, mod)
+			}
+		}
+		return counts, item.Mods[len(item.Mods)-1]
+	}
+	foot := "--------\nCan be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.\n--------\nCorrupted\n"
+	counts, last := read(head + strings.Join(mods, "") + foot)
+	if len(counts) != 1 || last.StatID != affixCountStat || last.Text != "7 Modifiers" || last.Values[0] != 7 || last.Selected || last.Hidden || last.Type != "pseudo" {
+		t.Fatalf("seven modifiers: %+v, last %+v", counts, last)
+	}
+	if counts, _ := read(head + strings.Join(mods[:6], "") + foot); len(counts) != 0 {
+		t.Fatalf("six modifiers on seven lines: %+v", counts)
+	}
+	gloves := strings.Replace(head, "Item Class: Waystones", "Item Class: Gloves", 1)
+	if counts, _ := read(gloves + strings.Join(mods, "") + foot); len(counts) != 0 {
+		t.Fatalf("not a waystone: %+v", counts)
 	}
 }
 
