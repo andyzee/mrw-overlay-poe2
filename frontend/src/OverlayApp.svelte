@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isMac } from './lib/platform'
   import { onMount } from 'svelte'
   import { Events } from '@wailsio/runtime'
   import { AppService } from '../bindings/poe2filter/internal/app'
@@ -53,6 +54,7 @@
     return values.length ? values[Math.floor((values.length - 1) / 2)] : 0
   })
   let searched = $state<string[]>([])
+  let evaluationVersion = 0
   let loading = $state(false)
   let error = $state('')
   // preset is what the search asks for; broad is it with ranges 10% lower.
@@ -156,6 +158,10 @@
   })
 
   function accept(snap: Snapshot) {
+    ++evaluationVersion
+    clearTimeout(evaluateTimer)
+    loading = false
+    searched = []
     error = snap.error ?? ''
     result = null
     quote = null
@@ -230,16 +236,37 @@
   }
 
   onMount(() => {
-    Promise.all([AppService.GetTradeCatalog(), AppService.GetOverlaySnapshot(), AppService.GetOverlaySettings()]).then(([loadedCatalog, snap, settings]) => {
-      priceStart = settings?.price_start ?? {}
-      catalog = loadedCatalog
-      accept(snap)
-    }).catch((e) => (error = cleanError(e)))
-    const off = Events.On('overlay-item', (event) => accept(event.data as Snapshot))
-    const offStart = Events.On('price-start', (event) => (priceStart = (event.data as typeof priceStart) ?? {}))
+    let ready = false
+    let mounted = true
+    let pending: Snapshot | undefined
+    let receivedPriceStart = false
+    const off = Events.On('overlay-item', (event) => {
+      const snap = event.data as Snapshot
+      if (ready) accept(snap)
+      else pending = snap
+    })
+    const offStart = Events.On('price-start', (event) => {
+      receivedPriceStart = true
+      priceStart = (event.data as typeof priceStart) ?? {}
+    })
+    AppService.GetTradeCatalog().then((c) => { if (mounted) catalog = c }).catch((e) => {
+      if (mounted && !item && !error) error = cleanError(e)
+    })
+    Promise.allSettled([AppService.GetOverlaySnapshot(), AppService.GetOverlaySettings()]).then(([snapshot, settings]) => {
+      if (!mounted) return
+      if (settings.status === 'fulfilled') {
+        if (!receivedPriceStart) priceStart = settings.value?.price_start ?? {}
+        if (settings.value?.hotkey) hotkey = settings.value.hotkey
+      }
+      ready = true
+      const snap = pending ?? (snapshot.status === 'fulfilled' ? snapshot.value : undefined)
+      if (snap && (snap.item || snap.error || pending)) accept(snap)
+      else if (snapshot.status === 'rejected') error = cleanError(snapshot.reason)
+      else if (settings.status === 'rejected') error = cleanError(settings.reason)
+      pending = undefined
+    })
     const offLang = followAppLanguage()
     followBuildStatus()
-    AppService.GetOverlaySettings().then((s) => { if (s?.hotkey) hotkey = s.hotkey }).catch(() => {})
     const openTrade = (event: Event) => AppService.OpenTradePage((event as CustomEvent<string>).detail)
     window.addEventListener('open-trade', openTrade)
     // The trade site's lists are fetched again while the app stays open.
@@ -247,6 +274,8 @@
       AppService.GetTradeCatalog().then((c) => (catalog = c)).catch(() => {})
     })
     return () => {
+      mounted = false
+      clearTimeout(evaluateTimer)
       off()
       offStart()
       offLang()
@@ -284,18 +313,21 @@
   }
 
   async function evaluate(refresh: boolean) {
-    if (!item || loading) return
+    if (!item) return
+    const version = ++evaluationVersion
     loading = true
     error = ''
     try {
       const request = buildRequest(item, choices, status, selectedFilters(), [], toggles)
       searched = searchedStats(request)
-      result = await AppService.EvaluateOverlay(request, refresh)
+      const evaluation = await AppService.EvaluateOverlay(request, refresh)
+      if (version === evaluationVersion) result = evaluation
     } catch (e) {
+      if (version !== evaluationVersion) return
       error = cleanError(e)
       result = null
     } finally {
-      loading = false
+      if (version === evaluationVersion) loading = false
     }
   }
 
@@ -344,6 +376,10 @@
   }
 
   function markDirty() {
+    ++evaluationVersion
+    clearTimeout(evaluateTimer)
+    loading = false
+    searched = []
     result = null
     error = ''
   }
@@ -403,8 +439,10 @@
     <strong>MrW Overlay</strong>
     {#if item}<span class="league">{mode === 'hide' ? t('hide.title') : t('ov.priceCheck', item.rarity)}</span>{/if}
     <QuotaBadge />
-    <button title={t('craft.open')} aria-label={t('craft.open')} onclick={() => AppService.ShowCraftFromOverlay()}>⚒</button>
-    <button title={t('ov.openMarket')} onclick={openMarket}>▣</button>
+    {#if !isMac}
+      <button title={t('craft.open')} aria-label={t('craft.open')} onclick={() => AppService.ShowCraftFromOverlay()}>⚒</button>
+      <button title={t('ov.openMarket')} onclick={openMarket}>▣</button>
+    {/if}
     <button title={t('window.close')} onclick={() => AppService.HideOverlay()}>×</button>
   </header>
 
@@ -512,7 +550,7 @@
     <div class="capture-error">
       <span>◇</span>
       <strong>{t('ov.cantRead')}</strong>
-      <p>{error || t('ov.hoverHint', hotkey)}</p>
+      <p>{error || (isMac ? t('hk.macPriceCopy') : t('ov.hoverHint', hotkey))}</p>
     </div>
   {/if}
 </main>

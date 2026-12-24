@@ -157,6 +157,8 @@ export const tr: Record<string, string> = {
   'hk.title': "Oyun içi kısayollar",
   'hk.price': "Fiyat sorgulama",
   'hk.check': "Eşyayı sorgula",
+  'hk.macPriceCopy': 'PoE 2’de öğenin üzerine gelin ve fiyat kısayoluna basın (Mac’te Alt, Option tuşudur). Otomatik kopyalama için Erişilebilirlik izni verin veya önce Control+C ile kopyalayın.',
+  'hk.macPriceScope': 'Fiyat kısayolu Path of Exile 2 ön plandayken etkindir.',
   'hk.checkHint': "Oyunda bir eşyanın üstündeyken, eşyanın özelliklerine göre pazarda arar ve fiyatını gösterir.",
   'hk.market': "Pazar penceresi",
   'hk.marketHint': "Daha ayrıntılı aramalar için pazarı bıraktığın gibi açar; tekrar basınca kapanır.",

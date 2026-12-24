@@ -160,6 +160,8 @@ export const en: Record<string, string> = {
   'hk.title': "In-game shortcuts",
   'hk.price': "Price check",
   'hk.check': "Check the item",
+  'hk.macPriceCopy': 'Hover an item in PoE 2 and press the price-check shortcut (Alt is Option on Mac). Allow Accessibility for automatic copying, or copy with Control+C first.',
+  'hk.macPriceScope': 'The price-check shortcut is active while Path of Exile 2 is in front.',
   'hk.checkHint': "Over an item in game, searches the market by its properties and shows its price.",
   'hk.market': "Market window",
   'hk.marketHint': "Opens the market for more detailed searches, as you left it; press again to close.",

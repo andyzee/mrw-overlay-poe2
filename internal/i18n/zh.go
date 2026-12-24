@@ -225,6 +225,7 @@ var zh = map[string]string{
 	"overlay.wait.minSec":             "%d 分 %d 秒",
 	"overlay.wait.hourMin":            "%d 小時 %d 分",
 	"overlay.hover":                   "在 Path of Exile 2 中將游標移到物品上並按下快捷鍵。",
+	"overlay.macCopyAccess":           "請在系統設定 → 隱私權與安全性 → 輔助使用中允許 MrW Overlay 複製游標下的物品。接著從選單列結束 MrW Overlay，再重新開啟應用程式，讓權限生效。也可以先按 Control+C 複製物品，再按估價快捷鍵。",
 	"overlay.noCopy":                  "沒有複製到物品。請在 Path of Exile 2 中將游標移到物品上再試一次。",
 	"overlay.notAnItem":               "複製的內容不是 Path of Exile 2 物品。",
 	"overlay.catalogFailed":           "無法載入交易目錄：%v",

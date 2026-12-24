@@ -233,7 +233,12 @@ func Run(opt Options) {
 		HideOnFocusLost:  !opt.Show && runtime.GOOS != "darwin", // -show (testing) keeps it up for screenshots
 		BackgroundColour: svc.uiThemeBackground(),
 		Windows:          application.WindowsWindow{HiddenOnTaskbar: true},
-		URL:              "/?view=overlay",
+		Mac: application.MacWindow{
+			WindowClass:        application.MacWindowClassPanel,
+			PanelPreferences:   application.MacPanelPreferences{FloatingPanel: true, NonActivating: true},
+			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces | application.MacWindowCollectionBehaviorFullScreenAuxiliary,
+		},
+		URL: "/?view=overlay",
 	})
 	overlayWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		overlayWindow.Hide()

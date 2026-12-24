@@ -75,6 +75,8 @@ Nasıl okuyacağını **Ayarlar → Takip ve map kazancı → Envanter taraması
 ### Fiyat sorgulama, Alt+E
 Oyunda eşyanın üstüne gel ve Alt+E'ye bas. Küçük bir pencere eşyayı okur, fiyatını belirleyen birkaç affix'i işaretler ve resmi trade sitesinde arar. Affix'leri, DPS'i ve özellikleri aramaya ekleyip çıkarabilir ya da Hızlı fiyat, Birebir ve Geniş (-%10) arasında geçebilirsin; her eşya türünün neyle başlayacağını Ayarlar → Fiyat sorgulama'dan seçersin. Skills panelindeki gem'leri ve Expedition ödüllerini doğrudan ekrandan da okuyabilir.
 
+**Apple Silicon Mac’te fiyat sorgulama.** Ayarlar → Fiyat sorgulama bölümünde overlay’i aç ve bir kısayol seç. Varsayılan kısayol Option+E’dir ve uygulamada Alt+E olarak görünür. Oyunda imleci eşyanın üzerine getirip kısayola bas. Otomatik kopyalama için Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik bölümünde MrW Overlay’e izin ver. Kart hâlâ izin istiyorsa menü çubuğundaki MrW simgesinden uygulamadan çık, aynı uygulamayı yeniden aç ve tekrar dene. İzin vermeden kullanmak için önce oyunda eşyayı Control+C ile kopyala, ardından fiyat kısayoluna bas. Kartı kapatmak için aynı eşyanın üzerindeyken kısayola tekrar bas veya × düğmesine tıkla.
+
 <p align="center"><img src="docs/price-check.png" alt="Unique eşyada Alt+E" width="400"> <img src="docs/price-check-currency.png" alt="Currency'de Alt+E" width="480"></p>
 
 **Filtren bu eşyaya ne yapıyor?** Aynı pencere, loot filtrenin eşyayı gösterip göstermediğini ve bunu hangi kuralın belirlediğini söyler. Bir daha görmek istemiyor musun? **Alt+H** onu filtreden gizler: ya tamamen ya da yalnız ucuzken. Gizlediğin her şey "Gizlediklerim"e düşer, oradan geri alabilirsin.

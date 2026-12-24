@@ -120,6 +120,8 @@ type AppService struct {
 	overlaySnapshot overlay.Snapshot
 	// overlayHeight is the compact overlay's height in page pixels (0 = full).
 	overlayHeight int
+	// Destination chosen when the macOS price card opened, also used by FitOverlay.
+	overlayScreen *application.Screen
 	// gameLog is the game's Client.txt, learned when the game comes to the
 	// front (string).
 	gameLog atomic.Value
@@ -312,6 +314,7 @@ func (s *AppService) ServiceStartup(ctx context.Context, _ application.ServiceOp
 			s.campaignAreaEntered(a)
 		})
 		if runtime.GOOS == "darwin" {
+			go s.watchMacPriceShortcut(ctx)
 			if path, err := os.ReadFile(filepath.Join(s.meta.DataDir, "game-log-path")); err == nil && filepath.IsAbs(string(path)) {
 				s.gameLog.Store(string(path))
 				s.whispers.Follow(string(path))

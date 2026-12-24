@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { isMac } from './lib/platform'
   import { onMount } from 'svelte'
-  import { Events, Window, System } from '@wailsio/runtime'
+  import { Events, Window } from '@wailsio/runtime'
   import { AppService, type Meta } from '../bindings/poe2filter/internal/app'
   import type { Config } from '../bindings/poe2filter/internal/filter/models'
   import type { State } from '../bindings/poe2filter/internal/engine/models'
@@ -520,8 +521,8 @@
     | 'expedition_undo_hotkey' | 'expedition_reset_hotkey' | 'tracker_hotkey' | 'speedrun_hotkey' | 'inventory_scan_hotkey' | 'stash_scan_hotkey' | 'build_hotkey'
   const overlayPages: Record<OverlayPage, { points: string[]; images: string[]; open: { label: string; run: () => unknown }[] }> = {
     priceCheck: {
-      points: ['ovp.price.1', 'ovp.price.2', 'ovp.price.3', 'ovp.price.4', 'ovp.price.5'],
-      images: ['/hotkeys/price.jpg', '/hotkeys/market.jpg', '/hotkeys/hide.jpg'],
+      points: isMac ? ['hk.macPriceCopy', 'ovp.price.5'] : ['ovp.price.1', 'ovp.price.2', 'ovp.price.3', 'ovp.price.4', 'ovp.price.5'],
+      images: isMac ? ['/hotkeys/price.jpg'] : ['/hotkeys/price.jpg', '/hotkeys/market.jpg', '/hotkeys/hide.jpg'],
       open: [
         { label: 'overlay.openMarket', run: () => AppService.ShowMarket() },
         { label: 'overlay.preview', run: () => AppService.PreviewOverlay() },
@@ -1319,7 +1320,7 @@
             {:else if !cfg.auto_update_enabled}
               <span>{t('meta.autoOff')}</span>
             {/if}
-            <span class="reload">{t(!System.IsMac() && cfg.reload_in_game ? 'meta.reloadAuto' : 'meta.reload')}</span>
+            <span class="reload">{t(!isMac && cfg.reload_in_game ? 'meta.reloadAuto' : 'meta.reload')}</span>
           </div>
           {#if actionError}<p class="error">{actionError}</p>{/if}
         </section>
@@ -1403,7 +1404,7 @@
             </div>
           </section>
         {/snippet}
-        {#if overlaySettings && !overlaySettings.start_notice_hidden && !System.IsMac() && profileTemplates.length}
+        {#if overlaySettings && !overlaySettings.start_notice_hidden && !isMac && profileTemplates.length}
           <section class="card overlay-off">
             <h2>{t('start.title')}</h2>
             <p class="desc">{t('start.body')}</p>
@@ -1419,10 +1420,10 @@
             </div>
           </section>
         {/if}
-        {#if overlaySettings && !overlaySettings.enabled && !overlaySettings.off_notice_hidden && !System.IsMac()}
+        {#if overlaySettings && !overlaySettings.enabled && !overlaySettings.off_notice_hidden && !isMac}
           {@render offCard('overlayOff', t('overlayOff.body', overlaySettings.hotkey, overlaySettings.market_hotkey, overlaySettings.hide_hotkey), { enabled: true }, { off_notice_hidden: true })}
         {/if}
-        {#if overlaySettings && !overlaySettings.chat_enabled && !overlaySettings.chat_notice_hidden && !System.IsMac()}
+        {#if overlaySettings && !overlaySettings.chat_enabled && !overlaySettings.chat_notice_hidden && !isMac}
           {@render offCard('chatOff', t('chatOff.body', chatSample(overlaySettings)), { chat_enabled: true }, { chat_notice_hidden: true })}
         {/if}
 
@@ -1971,7 +1972,9 @@
                           {overlaySaveState === 'saving' ? t('save.saving') : overlaySaveState === 'saved' ? t('save.saved') : ''}
                         </span>
                       </div>
-                      {#if !System.IsMac()}<Toggle bind:checked={overlaySettings.enabled} label={t('overlay.enable')} hint={t('overlay.enableHint')} onchange={queueOverlaySave} />{/if}
+                      {#if !isMac || section === 'priceCheck'}
+                        <Toggle bind:checked={overlaySettings.enabled} label={t('overlay.enable')} hint={t(isMac ? 'hk.macPriceScope' : 'overlay.enableHint')} onchange={queueOverlaySave} />
+                      {/if}
                     </section>
                     <section class="card">
                       <div class="hk-body">
@@ -1994,9 +1997,11 @@
                     <section class="card">
                       <h2>{t('hk.keys')}</h2>
                       {#if section === 'priceCheck'}
-                        {@render hkRow('hotkey', 'hk.check', 'hk.checkHint')}
-                        {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
-                        {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
+                        {@render hkRow('hotkey', 'hk.check', isMac ? 'hk.macPriceScope' : 'hk.checkHint')}
+                        {#if !isMac}
+                          {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
+                          {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
+                        {/if}
                       {:else if section === 'craft'}
                         {@render hkRow('craft_hotkey', 'hk.craftKey', 'hk.craftKeyHint')}
                       {:else if section === 'build'}
@@ -2166,7 +2171,7 @@
                       />
                     {/if}
                     <Toggle bind:checked={cfg.notify_enabled} label={t('auto.notify')} onchange={() => queueSave(false)} />
-                    {#if !System.IsMac()}<Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />{/if}
+                    {#if !isMac}<Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />{/if}
                   </section>
 
                   {#if appUpdate?.status !== 'disabled'}
