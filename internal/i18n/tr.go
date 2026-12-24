@@ -222,6 +222,7 @@ var tr = map[string]string{
 	"overlay.wait.minSec":             "%d dk %d sn",
 	"overlay.wait.hourMin":            "%d sa %d dk",
 	"overlay.hover":                   "Path of Exile 2'de bir eşyanın üzerine gelip kısayola basın.",
+	"overlay.macCopyAccess":           "İmlecin altındaki eşyayı kopyalamak için Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik bölümünde MrW Overlay uygulamasına izin verin. İznin geçerli olması için menü çubuğundan MrW Overlay uygulamasından çıkıp uygulamayı yeniden açın. Ayrıca eşyayı Control+C ile kopyalayıp fiyat kısayoluna basabilirsiniz.",
 	"overlay.noCopy":                  "Eşya kopyalanamadı. Path of Exile 2'de bir eşyanın üzerine gelip tekrar deneyin.",
 	"overlay.notAnItem":               "Kopyalanan metin bir Path of Exile 2 eşyası değil.",
 	"overlay.catalogFailed":           "Trade kataloğu yüklenemedi: %v",

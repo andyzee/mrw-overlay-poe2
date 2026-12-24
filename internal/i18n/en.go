@@ -238,6 +238,7 @@ var en = map[string]string{
 	"overlay.wait.minSec":             "%d min %d s",
 	"overlay.wait.hourMin":            "%d h %d min",
 	"overlay.hover":                   "Hover an item in Path of Exile 2 and press the shortcut.",
+	"overlay.macCopyAccess":           "Allow MrW Overlay in System Settings → Privacy & Security → Accessibility to copy the hovered item. Then quit MrW Overlay from the menu bar and reopen it to apply the permission. You can also copy the item with Control+C, then press the shortcut.",
 	"overlay.noCopy":                  "No item was copied. Hover an item in Path of Exile 2 and try again.",
 	"overlay.notAnItem":               "What was copied is not a Path of Exile 2 item.",
 	"overlay.catalogFailed":           "The trade catalogue could not be loaded: %v",

@@ -157,7 +157,7 @@ export const zh: Record<string, string> = {
   'hk.title': "遊戲內快捷鍵",
   'hk.price': "價格查詢",
   'hk.check': "查詢物品",
-  'hk.macPriceCopy': '在 PoE 2 中，將游標移到物品上並按 Control+C 複製物品描述。按估價快捷鍵（Mac 上的 Alt 即 Option）即可查看報價並選擇詞綴。再按一次即可關閉。',
+  'hk.macPriceCopy': '在 PoE 2 中將游標移至物品並按估價快捷鍵（Mac 上的 Alt 即 Option）。允許輔助使用權限即可自動複製，也可以先按 Control+C 手動複製。',
   'hk.macPriceScope': '僅當 Path of Exile 2 位於前景時，估價快捷鍵才會生效。',
   'hk.checkHint': "在遊戲中的物品上使用時，依物品屬性在市集搜尋並顯示價格。",
   'hk.market': "市集視窗",

@@ -2,14 +2,36 @@ package app
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework AppKit
+#cgo LDFLAGS: -framework AppKit -framework CoreGraphics
 #import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
 
-static bool poeIsFrontmost(void) {
+static pid_t frontGamePID(void) {
 	@autoreleasepool {
-		return [[[NSWorkspace sharedWorkspace] frontmostApplication].bundleIdentifier
-			isEqualToString:@"com.GGG.PathOfExile2"];
+		NSRunningApplication *app = [[NSWorkspace sharedWorkspace] frontmostApplication];
+		return [app.bundleIdentifier isEqualToString:@"com.GGG.PathOfExile2"] ? app.processIdentifier : 0;
 	}
+}
+
+// Target this instance of the game throughout the chord. Set the flags
+// explicitly so Option from the physical hotkey is not part of Control+C.
+static bool postGameCopy(void) {
+	pid_t pid = frontGamePID();
+	if (!pid) return false;
+	const CGKeyCode keys[] = {kVK_Control, kVK_ANSI_C, kVK_ANSI_C, kVK_Control};
+	CGEventRef events[4] = {NULL};
+	bool ready = true;
+	for (int i = 0; i < 4; i++) {
+		events[i] = CGEventCreateKeyboardEvent(NULL, keys[i], i < 2);
+		if (!events[i]) { ready = false; break; }
+		CGEventSetFlags(events[i], i < 3 ? kCGEventFlagMaskControl : 0);
+	}
+	ready = ready && frontGamePID() == pid;
+	for (int i = 0; i < 4 && events[i]; i++) {
+		if (ready) CGEventPostToPid(pid, events[i]);
+		CFRelease(events[i]);
+	}
+	return ready;
 }
 
 static long pasteboardChangeCount(void) {
@@ -56,7 +78,7 @@ func (s *AppService) macPriceKey() string {
 	enabled := s.overlaySettings.Enabled
 	key := s.overlaySettings.Hotkey
 	s.overlayMu.RUnlock()
-	if enabled && bool(C.poeIsFrontmost()) {
+	if enabled && C.frontGamePID() != 0 {
 		return key
 	}
 	return ""
@@ -71,7 +93,13 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 	var pending <-chan overlay.Snapshot
 	var lastCopy C.long
 	var wanted string
-	var bound, opened bool
+	var bound, opened, askedPermission bool
+	var cancelRead context.CancelFunc
+	defer func() {
+		if cancelRead != nil {
+			cancelRead()
+		}
+	}()
 	for {
 		select {
 		case <-ctx.Done():
@@ -80,6 +108,10 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 			key := s.macPriceKey()
 			if key == wanted {
 				continue
+			}
+			if cancelRead != nil {
+				cancelRead()
+				cancelRead = nil
 			}
 			if bound {
 				_ = s.app.GlobalShortcut.Unregister(wanted)
@@ -91,6 +123,7 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 			if key == "" {
 				continue
 			}
+			lastCopy = C.pasteboardChangeCount()
 			err := s.app.GlobalShortcut.Register(key, func() {
 				select {
 				case press <- key:
@@ -104,25 +137,81 @@ func (s *AppService) watchMacPriceShortcut(ctx context.Context) {
 				bound = true
 			}
 		case key := <-press:
-			if key != wanted || !bound || key != s.macPriceKey() {
+			if key != wanted || !bound || pending != nil || key != s.macPriceKey() {
 				continue
 			}
-			copyNumber := C.pasteboardChangeCount()
-			if opened && copyNumber == lastCopy && s.overlayWindow.IsVisible() {
-				s.HideOverlay()
-				opened, pending = false, nil
+			before := C.pasteboardChangeCount()
+			automatic := bool(C.CGPreflightPostEventAccess())
+			if !automatic && before == lastCopy {
+				if opened && s.overlayWindow.IsVisible() {
+					s.HideOverlay()
+					opened = false
+					continue
+				}
+				s.showOverlaySnapshot(overlay.Snapshot{Error: i18n.T("overlay.macCopyAccess")})
+				opened = true
+				if !askedPermission {
+					askedPermission = true
+					go func() { C.CGRequestPostEventAccess() }()
+				}
 				continue
 			}
-			lastCopy = copyNumber
-			raw, _ := s.app.Clipboard.Text()
+
+			lastCopy = before
+			readCtx, cancel := context.WithCancel(ctx)
+			cancelRead = cancel
 			result := make(chan overlay.Snapshot, 1)
 			pending = result
-			go func() { result <- s.macPriceSnapshot(ctx, raw) }()
+			go func() {
+				var raw string
+				if automatic {
+					if bool(C.postGameCopy()) {
+						raw = awaitMacItemCopy(readCtx, func() bool {
+							return C.frontGamePID() != 0 && C.pasteboardChangeCount() != before
+						}, s.app.Clipboard.Text)
+					}
+				} else if C.frontGamePID() != 0 {
+					// A new manual copy made while the game was active.
+					raw, _ = s.app.Clipboard.Text()
+				}
+				result <- s.macPriceSnapshot(readCtx, raw)
+			}()
 		case snap := <-pending:
-			pending = nil
-			if bound && wanted == s.macPriceKey() {
-				s.showOverlaySnapshot(snap)
-				opened = true
+			cancelRead()
+			cancelRead, pending = nil, nil
+			if !bound || wanted != s.macPriceKey() {
+				continue
+			}
+			if opened && s.overlayWindow.IsVisible() && snap.Item != nil {
+				previous := s.GetOverlaySnapshot().Item
+				if previous != nil && previous.Raw == snap.Item.Raw {
+					s.HideOverlay()
+					opened = false
+					continue
+				}
+			}
+			s.showOverlaySnapshot(snap)
+			opened = true
+		}
+	}
+}
+
+// The pasteboard owner can change before it supplies text. Wait for both,
+// within a bounded interval, and discard the read when the game loses focus.
+func awaitMacItemCopy(ctx context.Context, changed func() bool, readText func() (string, bool)) string {
+	ctx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
+	defer cancel()
+	tick := time.NewTicker(15 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ""
+		case <-tick.C:
+			if changed() {
+				if raw, ok := readText(); ok && raw != "" && ctx.Err() == nil {
+					return raw
+				}
 			}
 		}
 	}

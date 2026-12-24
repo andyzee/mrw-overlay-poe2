@@ -301,9 +301,13 @@ in the game. Settings and the destination survive restarts in
 
 For in-game price checks, open **Settings → Price check**, enable the overlay
 and choose a shortcut (default **Option+E**, shown as **Alt+E**). In the native
-Mac game, hover an item and press **Control+C** to copy its description. Press the shortcut
-to open the interactive price card over the game. Change the selected modifiers
-to compare listings. Press the shortcut again on the same copy or click × to
+Mac game, hover an item and press the shortcut. Allow **MrW Overlay** in
+**System Settings → Privacy & Security → Accessibility** when prompted, then
+return to the game and press the shortcut again. If the card still asks for
+Accessibility access, quit MrW from its status menu and reopen the same app.
+MrW sends Control+C to the game and waits for a new item description. Without that permission, copy the
+item with **Control+C** yourself before pressing the shortcut. Change the selected modifiers
+to compare listings. Press the shortcut again over the same item or click × to
 close the card. Switching to another app hides it and releases the shortcut.
 
 The desktop market and crafting windows can be opened from the settings UI.
@@ -312,6 +316,6 @@ in the status menu. Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask
 for access again after rebuilding the locally signed app.
 
-Other in-game shortcuts, automatic item copying, screen/OCR scanning, automatic in-game filter reload, the bundled Windows
+Other in-game shortcuts, screen/OCR scanning, automatic in-game filter reload, the bundled Windows
 Path of Building runtime and Windows Store/GitHub executable updates are unavailable. Some
 shared settings pages still show controls for Windows integrations.
