@@ -17,13 +17,33 @@ permissions:
   contents: read
 
 jobs:
+  # app.test and session.test both exercise the same macOS Keychain item.
+  # Each binary needs its own fresh login keychain on an unattended runner.
+  session-tests:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./internal/session
+      - id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+
   build:
+    needs: session-tests
     runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref || github.sha }}
+          ref: ${{ needs.session-tests.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/setup-go@v5
@@ -43,7 +63,8 @@ jobs:
         run: npm --prefix frontend run check
 
       - name: Run Go tests
-        run: go test ./...
+        run: |
+          go list ./... | grep -vx 'poe2filter/internal/session' | xargs go test
 
       - name: Package and verify the downloadable app
         run: |
