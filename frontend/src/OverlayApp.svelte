@@ -444,10 +444,8 @@
     <strong>MrW Overlay</strong>
     {#if item}<span class="league">{mode === 'hide' ? t('hide.title') : t('ov.priceCheck', item.rarity)}</span>{/if}
     <QuotaBadge />
-    {#if !isMac}
-      <button title={t('craft.open')} aria-label={t('craft.open')} onclick={() => AppService.ShowCraftFromOverlay()}>⚒</button>
-      <button title={t('ov.openMarket')} onclick={openMarket}>▣</button>
-    {/if}
+    <button title={t('craft.open')} aria-label={t('craft.open')} onclick={() => AppService.ShowCraftFromOverlay()}>⚒</button>
+    <button title={t('ov.openMarket')} onclick={openMarket}>▣</button>
     <button title={t('window.close')} onclick={() => AppService.HideOverlay()}>×</button>
   </header>
 

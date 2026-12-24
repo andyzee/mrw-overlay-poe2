@@ -341,7 +341,7 @@ func (s *AppService) OpenFarmSearch(in publicfarm.Search) error {
 	if s.marketWindow == nil {
 		return nil
 	}
-	s.pages.with(s.marketWindow, func() {
+	s.withInteractivePage(s.marketWindow, func() {
 		s.marketWindow.tell("market-search", out)
 		s.placeMarketWindow()
 	})

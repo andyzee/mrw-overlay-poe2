@@ -360,7 +360,12 @@ item with **Control+C** yourself before pressing the shortcut. Change the select
 to compare listings. Press the shortcut again over the same item or click × to
 close the card. Switching to another app hides it and releases the shortcut.
 
-The desktop market and crafting windows can be opened from the settings UI.
+Press **F9** in Path of Exile 2 to open the main panel over the game. On a
+keyboard that uses the top row for media controls, use **Fn+F9**. Open
+**Settings**, **Market**, **Craft** or **Tracker** from the panel. Press the
+panel shortcut again to dismiss the current window. You can change this key
+in **Settings → Price check** even when price checking is off. The price card
+also opens the market with its selected filters or sends the item to Craft.
 For log-based tracking, select the game's actual log with **Choose game log…**
 in the status menu. Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask

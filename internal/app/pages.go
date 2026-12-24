@@ -38,6 +38,12 @@ const (
 	pagePace = 5 * time.Second
 )
 
+type macPageRequest struct {
+	page   *page
+	screen *application.Screen
+	shown  bool // main thread only
+}
+
 // pageStep is one of the things a new window has to get through before it
 // can be shown.
 type pageStep uint8
@@ -170,6 +176,12 @@ type pages struct {
 func (p *pages) add(opt application.WebviewWindowOptions, leave onLeave, closed func(), each ...func(application.Window)) *page {
 	// The frame follows the system's theme all the same (FollowSystemTheme).
 	opt.Windows.Theme = application.Light
+	// These existing pages also serve as interactive panels in the game's Space.
+	switch opt.Name {
+	case "panel", "settings", "market", "craft", "tracker", "build":
+		opt.Mac.WindowClass = application.MacWindowClassPanel
+		opt.Mac.PanelPreferences.NonActivating = true
+	}
 	pg := &page{name: opt.Name, leave: leave, sized: !opt.DisableResize}
 	pg.fresh = func() application.Window {
 		if opt.BackgroundType == application.BackgroundTypeSolid && p.background != nil {

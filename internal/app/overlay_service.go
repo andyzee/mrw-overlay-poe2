@@ -49,7 +49,11 @@ func (s *AppService) SaveOverlaySettings(next overlay.Settings) (overlay.Setting
 	next.Normalize()
 	s.overlayMu.Lock()
 	old := s.overlaySettings
-	// The Darwin watcher registers only the price shortcut.
+	// On macOS only the panel and price shortcuts are registered.
+	if runtime.GOOS == "darwin" && next.Enabled && next.Hotkey != "" && strings.EqualFold(next.PanelHotkey, next.Hotkey) {
+		s.overlayMu.Unlock()
+		return old, overlay.ErrSameHotkey
+	}
 	if runtime.GOOS != "darwin" && (next.Enabled || next.ChatEnabled) {
 		if err := next.DistinctHotkeys(); err != nil {
 			s.overlayMu.Unlock()
@@ -500,6 +504,11 @@ func (s *AppService) PreviewOverlay() {
 	if snap.Item == nil && snap.Error == "" {
 		snap.Error = i18n.T("overlay.hover")
 	}
+	if s.macPage.Load() != nil && s.overlayWindow != nil {
+		s.setOverlaySnapshot(snap)
+		s.withInteractivePage(s.overlayWindow, func() { s.openOverlay(false) })
+		return
+	}
 	s.showOverlaySnapshot(snap)
 }
 
@@ -776,6 +785,9 @@ func (s *AppService) closeQuietOverlay(shown int64) {
 // anchorScreen is the monitor the game runs on, or the cursor's monitor when
 // the game is not running.
 func (s *AppService) anchorScreen() *application.Screen {
+	if current := s.macPage.Load(); current != nil && current.screen != nil {
+		return current.screen
+	}
 	x, y, ok := overlay.GameCenter()
 	if !ok {
 		x, y, ok = overlay.CursorPosition()
@@ -849,7 +861,7 @@ func (s *AppService) showMarketWindow(query *trade.EvaluateRequest) {
 	if s.marketWindow == nil {
 		return
 	}
-	s.pages.with(s.marketWindow, func() {
+	s.withInteractivePage(s.marketWindow, func() {
 		if query != nil {
 			s.marketWindow.tell("overlay-query", *query)
 		}

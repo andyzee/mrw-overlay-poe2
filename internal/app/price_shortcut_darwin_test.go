@@ -98,6 +98,13 @@ func TestMacPriceShortcutSettings(t *testing.T) {
 	if got := overlay.LoadSettings(s.overlaySettingsPath).Hotkey; got != cfg.Hotkey {
 		t.Fatalf("reloaded shortcut = %q", got)
 	}
+	cfg.PanelHotkey = cfg.Hotkey
+	if _, err := s.SaveOverlaySettings(cfg); err != overlay.ErrSameHotkey {
+		t.Fatalf("conflicting panel key: got %v", err)
+	}
+	if got := overlay.LoadSettings(s.overlaySettingsPath).PanelHotkey; got != "F9" {
+		t.Fatalf("rejected panel shortcut persisted: %q", got)
+	}
 	for recorded, want := range map[string]string{
 		"Alt+Back": "Alt+Backspace", "Ctrl+Alt+Prior": "Ctrl+Alt+Page Up",
 		"Shift+Next": "Shift+Page Down", "Alt+M": "Alt+M", "F5": "F5",
@@ -106,6 +113,30 @@ func TestMacPriceShortcutSettings(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", recorded, got, want)
 		}
 	}
+}
+
+func TestMacGameShortcuts(t *testing.T) {
+	cfg := overlay.DefaultSettings()
+	s := &AppService{overlaySettings: cfg}
+	check := func(active bool, panel, price string) {
+		t.Helper()
+		if got := s.macShortcutKeys(active); got != (macShortcuts{panel: panel, price: price}) {
+			t.Fatalf("got %+v, want panel=%q price=%q", got, panel, price)
+		}
+	}
+	check(false, "", "")
+	check(true, "F9", "")
+	s.overlaySettings.Enabled = true
+	check(true, "F9", "Alt+E")
+	s.macPage.Store(&macPageRequest{})
+	check(true, "F9", "")
+	s.hotkeyCapture = true
+	check(true, "", "")
+	s.hotkeyCapture = false
+	s.macPage.Store(nil)
+	s.overlaySettings.Hotkey = "f9"
+	check(true, "", "f9")
+	check(false, "", "")
 }
 
 type priceCardTestWindow struct {
