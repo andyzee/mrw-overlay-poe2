@@ -22,7 +22,7 @@
   import { aboveNormalQuality, applyPreset, isCraftBase, presetsFor, startFor, searchesBase, searchesRequirement, type PricePreset } from './lib/pricePreset'
   import { itemFeed } from './lib/itemFeed'
   import { keyName } from './lib/hotkey'
-  import { searchedStats, allOn, modifiableFilters, buildRequest, categoryFor, choicesFor, isGem, propertyFiltersFor, resetChoiceRanges, resetPropertyRanges, type ItemToggles, type ModChoice, type PropertyFilter } from './lib/overlayQuery'
+  import { searchedStats, allOn, modifiableFilters, buildRequest, categoryFor, choicesFor, isGem, pickVersion, propertyFiltersFor, resetChoiceRanges, resetPropertyRanges, searchesFractured, withPlain, type ItemToggles, type ModChoice, type PropertyFilter } from './lib/overlayQuery'
 
   let item = $state<Item | null>(null)
   // Set for stackable items the price list knows: they get a worth card
@@ -167,7 +167,7 @@
     loadQuote(snap.item)
     loadExplain(snap.item)
     loadAnoint(snap.item)
-    choices = choicesFor(snap.item, false)
+    choices = withPlain(choicesFor(snap.item, false))
     propertyFilters = propertyFiltersFor(snap.item)
     applyPreset(preset, snap.item, choices, propertyFilters)
     toggles = { ...allOn, base: searchesBase(preset, snap.item, categoryFor(snap.item.class)) }
@@ -391,6 +391,18 @@
     markDirty()
   }
 
+  // A fractured modifier searched as a normal one is not on a fractured item,
+  // unless another modifier of it is fractured: the item's own "Fractured
+  // Item: Yes" would leave nothing to find.
+  function tickMod(choice: ModChoice, selected: boolean) {
+    choice.selected = selected
+    if (pickVersion(choices, choice)) {
+      if (!choice.plain) fractured = 'true'
+      else if (fractured === 'true' && !searchesFractured(choices)) fractured = ''
+    }
+    markDirty()
+  }
+
   function chooseUnidentifiedUnique(entry: ItemEntry) {
     if (!item || !entry.name) return
     item = { ...item, name: entry.name }
@@ -476,6 +488,7 @@
           modifiable={canModify ? modifiable : undefined}
           onmodifiable={() => { modifiable = !modifiable; markDirty() }}
           onstatechange={updateStateFilter}
+          ontick={tickMod}
           {toggles}
           ontoggle={toggleItemPart}
           onrarity={changeRarity}
