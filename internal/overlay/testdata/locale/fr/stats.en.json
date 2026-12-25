@@ -33,6 +33,11 @@
      "id": "pseudo.pseudo_total_mana",
      "text": "+# total maximum Mana",
      "type": "pseudo"
+    },
+    {
+     "id": "pseudo.pseudo_total_attributes",
+     "text": "+# total to Attributes",
+     "type": "pseudo"
     }
    ]
   },
