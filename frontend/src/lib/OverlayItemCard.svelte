@@ -18,6 +18,7 @@
     onmetachange = () => {},
     stateFilters = undefined,
     onstatechange = () => {},
+    ontick = () => onchange(),
     modifiable = undefined,
     onmodifiable = () => {},
     toggles = undefined,
@@ -35,6 +36,8 @@
     onmetachange?: (id: MetaFilterID, field: MetaFilterField, value: boolean | number | undefined) => void
     stateFilters?: Record<StateFilterID, string>
     onstatechange?: (id: StateFilterID, value: string) => void
+    // A modifier's box was ticked or cleared.
+    ontick?: (choice: ModChoice, selected: boolean) => void
     // Shown only for an item that is not corrupted, mirrored or sanctified.
     modifiable?: boolean
     onmodifiable?: () => void
@@ -75,8 +78,14 @@
 
   // badge is the short tag at the left of a row, as the trade site's tier
   // column: P1 / S2 for affixes, P1+S1 for a merged line, I implicit, R rune,
-  // E enchant, Σ for totals. The full label is the badge's tooltip.
+  // E enchant, Σ for totals. A fractured affix reads P1-F, as on the listings.
+  // The full label is the badge's tooltip.
   function badge(mod: ItemMod): string {
+    const side = affixBadge(mod)
+    return side && mod.type === 'fractured' ? `${side}-F` : side
+  }
+
+  function affixBadge(mod: ItemMod): string {
     if (mod.type === 'pseudo') return 'Σ'
     const side = (affix?: string) => affix === 'prefix' ? 'P' : affix === 'suffix' ? 'S' : ''
     if (mod.tiers?.length) return mod.tiers.map((tier, i) => `${side(mod.affixes?.[i] ?? mod.affix)}${tier || ''}`).join('+')
@@ -100,7 +109,8 @@
 
   function badgeTitle(choice: ModChoice): string {
     const mod = choice.mod
-    return [label(choice), mod.name, mod.statId].filter(Boolean).join(' · ')
+    const hint = choice.plain ? t('ov.fracture.noHint') : mod.type === 'fractured' ? t('ov.fracture.yesHint') : ''
+    return [label(choice), mod.name, mod.statId, hint].filter(Boolean).join(' · ')
   }
 
   // Affixes of the same stat are summed into one line; its label lists every
@@ -184,7 +194,7 @@
               <!-- always in the results: every listing of the base has it (no filter of its own) -->
               <input type="checkbox" checked disabled />
             {:else}
-              <input type="checkbox" bind:checked={choice.selected} disabled={!choice.mod.statId} onchange={onchange} />
+              <input type="checkbox" bind:checked={choice.selected} disabled={!choice.mod.statId} onchange={(event) => ontick(choice, event.currentTarget.checked)} />
             {/if}
             <i></i>
             <b class="tag" class:prefix={tag.startsWith('P')} class:suffix={tag.startsWith('S')}>{tag}</b>

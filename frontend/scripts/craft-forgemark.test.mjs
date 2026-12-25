@@ -48,7 +48,7 @@ test('the shipped rules hold the Forgemark currencies and the Bloodmark pool', (
   assert.equal(forge['crimson-iron'].maxItemLevel, 64);
   assert.equal(forge['sanguar-thread'].maxItemLevel, 35);
   assert.equal(markName(forge['undying-hide']), 'Perfect Forgemark');
-  assert.equal(craftRules.bloodmarks.length, 67);
+  assert.equal(craftRules.bloodmarks.length, 71);
   // Bows: the four the game lists, from Komaki's vial.
   assert.deepEqual(vialRows(bows, 'komaki').map(m => m.text).sort(), [
     '(20—30)% chance to gain Nature\'s Archon when your Plants Overgrow',
@@ -62,6 +62,23 @@ test('the shipped rules hold the Forgemark currencies and the Bloodmark pool', (
   assert.equal(applicable(forge['sovereign-iron'], robes), false);
   assert.equal(applicable(forge['bloodvial-of-komaki'], quivers), false);
   assert.equal(applicable(forge['undying-hide'], robes), true);
+});
+
+test('Eldra also marks shields, foci and bucklers since 1.0.1', async () => {
+  const pool = async name => vialRows(await page(name), 'eldra').map(m => m.text).sort();
+  const shared = [
+    '(20—30)% increased Cooldown Recovery Rate',
+    '+1 to maximum number of Summoned Totems',
+    'Hits against you have (75—100)% reduced Critical Damage Bonus',
+  ];
+  assert.deepEqual(await pool('Foci'), shared);
+  for (const name of ['Bucklers', 'Shields_str', 'Shields_str_dex', 'Shields_str_int']) {
+    assert.deepEqual((await pool(name)).filter(text => !shared.includes(text)), ['+(2—4)% to maximum Block chance']);
+    const shield = await page(name), item = rare(shield), rule = forge['bloodvial-of-eldra'];
+    assert.equal(applicable(rule, shield), true);
+    const done = reforge(applyMark(item, shield, rule, indexOf(item, 'Suffix')), shield, zero);
+    assert.equal(done.mods.filter(m => m.pool === 'bloodmark' && m.fractured).length, 1);
+  }
 });
 
 test('a Forgemark takes the place of the chosen affix, on its side', () => {
