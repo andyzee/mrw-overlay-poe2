@@ -224,12 +224,10 @@ func (idx statIndex) find(line string, local bool) (string, bool) {
 	negate := false
 	entries := idx[key]
 	if len(entries) == 0 {
-		for _, swap := range [][2]string{{"reduced", "increased"}, {"increased", "reduced"}, {"less", "more"}, {"more", "less"}} {
-			if strings.Contains(key, swap[0]) {
-				if got := idx[strings.Replace(key, swap[0], swap[1], 1)]; len(got) > 0 {
-					entries, negate = got, true
-					break
-				}
+		for _, turned := range turnedWordings(key) {
+			if got := idx[turned]; len(got) > 0 {
+				entries, negate = got, true
+				break
 			}
 		}
 	}

@@ -21,6 +21,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"poe2filter/internal/affinity"
 	"poe2filter/internal/anoint"
 	"poe2filter/internal/campaign"
 	"poe2filter/internal/publiccarry"
@@ -275,6 +276,11 @@ func (s *Store) use(p *Pack) {
 		carries = p.CarryServices()
 	}
 	publiccarry.UseServices(carries)
+	var affinities *affinity.Table
+	if p != nil && p.Affinities() != nil && p.Affinities().Built.After(affinity.EmbeddedBuilt()) {
+		affinities = p.Affinities()
+	}
+	affinity.Use(affinities)
 	s.mu.Lock()
 	s.pack, s.craftOn, s.guideOn = p, craftOn, guide != nil
 	s.gen++
@@ -416,6 +422,9 @@ func (s *Store) UseDir(dir string) error {
 	}
 	if t := p.CarryServices(); t != nil {
 		publiccarry.UseServices(t)
+	}
+	if t := p.Affinities(); t != nil {
+		affinity.Use(t)
 	}
 	s.mu.Lock()
 	s.pack, s.craftOn, s.guideOn = p, p.HasCraft(), p.Guide() != nil

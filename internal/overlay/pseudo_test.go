@@ -337,3 +337,31 @@ Item Level: 83
 		t.Errorf("elemental total reads %q", got["pseudo.pseudo_total_elemental_resistance"].Text)
 	}
 }
+
+// One attribute alone is searched by its own line; the total of all three is
+// offered beside it, for buyers any attribute will do.
+func TestOneAttributeOffersTheTotalOfAll(t *testing.T) {
+	const raw = `Item Class: Boots
+Rarity: Rare
+Entropy Pace
+Veteran Sabatons
+--------
+Item Level: 79
+--------
+{ Suffix Modifier "of the Wind" (Tier: 1) — Attribute }
++33(31-33) to Dexterity`
+	cat := testCatalog()
+	cat.Stats[0].Entries = append(cat.Stats[0].Entries, StatEntry{ID: "explicit.dex", Text: "# to Dexterity", Type: "explicit"})
+	item, err := ParseItem(raw, cat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := pseudoByID(item)
+	total, ok := got["pseudo.pseudo_total_attributes"]
+	if !ok || total.Text != "+33 total to Attributes" || len(total.Values) != 1 || total.Values[0] != 33 || total.Selected || !total.Hidden {
+		t.Errorf("total Attributes = %+v, want 33 offered, not selected", total)
+	}
+	if dex := got["pseudo.pseudo_total_dexterity"]; !dex.Selected || dex.Values[0] != 33 {
+		t.Errorf("total Dexterity = %+v, want it selected as before", dex)
+	}
+}

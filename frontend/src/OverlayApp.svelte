@@ -14,6 +14,7 @@
   import OverlayItemCard from './lib/OverlayItemCard.svelte'
   import BuildImpact from './lib/BuildImpact.svelte'
   import AnointCard from './lib/AnointCard.svelte'
+  import AffinityTip from './lib/AffinityTip.svelte'
   import { followBuildStatus } from './lib/buildStatus.svelte'
   import { isGear } from './lib/buildFormat'
   import TradeResults from './lib/TradeResults.svelte'
@@ -571,6 +572,7 @@
     </div>
   {/if}
 </main>
+<AffinityTip />
 
 <style>
   .overlay-shell { height:100%; display:flex; flex-direction:column; border:1px solid var(--line-strong); background:linear-gradient(180deg,var(--ui-tint,rgba(255,255,255,.025)),transparent 180px),var(--grain),var(--ui-tint,rgba(12,14,16,.97)); }

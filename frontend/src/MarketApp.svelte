@@ -12,6 +12,11 @@
   import MarketRegexCopy from './lib/MarketRegexCopy.svelte'
   import SearchSelect from './lib/SearchSelect.svelte'
   import { wordMatcher } from './lib/wordMatch'
+  import { statKind, withKind } from './lib/statKind'
+  import { isNegativeSide } from './lib/modDirection'
+  import AffinityTip from './lib/AffinityTip.svelte'
+  import { affinityHits, mayHaveAffinity } from './lib/affinity'
+  import { affinityOf, affinityTip, allAffinities } from './lib/affinityHover.svelte'
   import { marketItemFromDraft, editMarketIdentity, rollNote } from './lib/marketIdentity'
   import { searchParts, savedDetail, type QueryNames } from './lib/searchName'
   import { buildMarketRegex } from './lib/marketRegex'
@@ -96,6 +101,7 @@
     filter: (group, id) => catalog?.filters?.find((entry) => entry.id === group)?.filters?.find((entry) => entry.id === id)?.text ?? '',
     option: (group, id, option) => catalog?.filters?.find((entry) => entry.id === group)?.filters?.find((entry) => entry.id === id)?.option?.options?.find((entry) => entry.id === option)?.text ?? '',
     stat: (id) => statById.get(id)?.text ?? '',
+    withKind,
   }
 
   // A search without an item goes by its category, else by its first stat or filter.
@@ -177,7 +183,8 @@
     // "spell critical damage" finds "Critical Spell Damage Bonus".
     if (statQuery.trim().length < 2) return []
     const matches = wordMatcher(statQuery)
-    const hits = statEntries.filter((entry) => matches(entry.text))
+    // Its kind counts as part of the name: "fractured spirit".
+    const hits = statEntries.filter((entry) => matches(`${statKind(entry.id)} ${entry.text}`))
     // With a known base, the modifiers it rolls come first; ones it cannot
     // roll stay in the list, last and dimmed (the data can lag a new patch).
     // The list scrolls: a broad word ("critical") must not cut off the line
@@ -185,6 +192,19 @@
     if (rollable.size) hits.sort((a, b) => rollRank(b.id) - rollRank(a.id))
     return hits.slice(0, 80)
   })
+  // Affinity modifiers are found by what they do too ("stun threshold"): their
+  // names say nothing. They come after the stats that are worded that way, or
+  // first when it is a Diamond that is searched.
+  const affinitySuggestions = $derived.by(() => {
+    if (statQuery.trim().length < 2) return []
+    const category = filters[stateKey('type_filters', 'category')]?.option
+    if (!mayHaveAffinity(item?.baseType, category)) return []
+    return affinityHits(wordMatcher(statQuery), allAffinities()).flatMap(({ affinity, lines }) => {
+      const stat = statById.get(affinity.stat)
+      return stat ? [{ stat, affinity, lines }] : []
+    })
+  })
+  const affinitiesFirst = $derived(item?.baseType === 'Diamond')
   const statGroupTypes = [
     ['and', 'And'], ['not', 'Not'], ['if', 'If'], ['count', 'Count'],
     ['weight', 'Weighted Sum'], ['weight2', 'Weighted Sum v2'], ['skill', 'Mercenary Skill Group'],
@@ -200,7 +220,8 @@
       const sortKey = choice?.selected ? statSortKey(choice.mod.statId) : ''
       if (!sortKey || seen.has(sortKey)) continue
       seen.add(sortKey)
-      out.push({ key: sortKey, label: shortStat(choice!.mod.text), title: choice!.mod.text })
+      const id = choice!.mod.statId
+      out.push({ key: sortKey, label: withKind(shortStat(choice!.mod.text), id), title: withKind(choice!.mod.text, id) })
     }
     return out
   })
@@ -225,7 +246,8 @@
     sort = nextSort(sort, key)
     if (key.startsWith('stat.') && label && !statSortOptions.some((option) => option.key === key)) {
       const text = label.replace(/\n/g, ' ')
-      pickedStat = { key, label: shortStat(text.replace(/[+-]?\d+(\.\d+)?/g, '#')), title: text }
+      const id = key.slice('stat.'.length)
+      pickedStat = { key, label: withKind(shortStat(text.replace(/[+-]?\d+(\.\d+)?/g, '#')), id), title: withKind(text, id) }
     } else if (!key.startsWith('stat.') || statSortOptions.some((option) => option.key === key)) {
       pickedStat = null
     }
@@ -869,7 +891,7 @@
       // GGG names a "reduced" line by its "increased" stat: the roll is then
       // searched as a negative maximum, the way the price check does it.
       const catalogText = statById.get(mod.statId)?.text ?? ''
-      const negated = /\b(reduced|less)\b/i.test(mod.description) && /\b(increased|more)\b/i.test(catalogText)
+      const negated = isNegativeSide(mod.description, catalogText)
       const signed = negated ? values.map((v) => -Math.abs(v)) : values
       // Two affixes of one stat (a hybrid's 41% and a plain 74% increased
       // Energy Shield) are listed apart but searched as their sum. Option
@@ -941,6 +963,12 @@
   // An emptied number box binds null; the query must not carry it.
   function finiteOrUndefined(value: number | null | undefined) { return typeof value === 'number' && Number.isFinite(value) ? value : undefined }
 </script>
+
+{#snippet affinityRows(groupKey: number)}
+  {#each affinitySuggestions as { stat, affinity, lines } (stat.id)}
+    <button use:affinityTip={{ stat: stat.id }} onclick={() => addStat(stat, groupKey)}><small>{affinity.tag}</small><span>{stat.text}{#each lines as line (line)}<i class="affinity-line"><b>{line + 1}</b> {affinity.bonuses?.[line]}</i>{/each}</span></button>
+  {/each}
+{/snippet}
 
 {#snippet savedRow(saved: SavedSearch)}
   <div class="saved-row" class:dragging={draggedSearch === saved.id} role="listitem" draggable={renamingSearch !== saved.id} ondragstart={(event) => { draggedSearch = saved.id; event.dataTransfer?.setData('text/plain', saved.id) }} ondragend={() => { draggedSearch = ''; dropTarget = null }}>
@@ -1025,7 +1053,7 @@
       {/if}
     </aside>
     {#snippet modeTabs()}
-      <div class="tabs"><button class:on={mode === 'search'} onclick={() => (mode = 'search')}>{t('mk.tab.search')}</button><button disabled>{t('mk.tab.exchange')}</button><button class:on={mode === 'live'} onclick={() => (mode = 'live')}>{t('mk.tab.live')}</button><button class:on={mode === 'anoint'} onclick={() => (mode = 'anoint')}>{t('mk.tab.anoint')}</button></div>
+      <div class="tabs"><button class:on={mode === 'search'} onclick={() => (mode = 'search')}>{t('mk.tab.search')}</button><button class:on={mode === 'live'} onclick={() => (mode = 'live')}>{t('mk.tab.live')}</button><button class:on={mode === 'anoint'} onclick={() => (mode = 'anoint')}>{t('mk.tab.anoint')}</button></div>
     {/snippet}
     {#if mode === 'live'}
       <section class="live-pane">
@@ -1105,8 +1133,9 @@
                 {#each statGroup.choiceKeys as choiceKey (choiceKey)}
                   {@const choice = choiceForKey(choiceKey)}
                   {#if choice}
-                    <div class="stat-choice" class:off={!choice.selected} class:cannot={choiceMark(choice) === 'never'}>
-                      <label><input type="checkbox" bind:checked={choice.selected} onchange={markDirty} /><i></i><span>{statLabel(choice.mod)}</span></label>
+                    {@const kind = statKind(choice.mod.statId)}
+                    <div class="stat-choice {kind}" class:off={!choice.selected} class:cannot={choiceMark(choice) === 'never'}>
+                      <label use:affinityTip={{ stat: choice.mod.statId, beside: '.stat-choice' }}><input type="checkbox" bind:checked={choice.selected} onchange={markDirty} /><i></i><span>{statLabel(choice.mod)}{#if affinityOf(choice.mod.statId)}<small class="stat-kind">{affinityOf(choice.mod.statId)?.tag}</small>{/if}{#if kind}<small class="stat-kind">{kind}</small>{/if}</span></label>
                       {#if statGroup.type === 'weight' || statGroup.type === 'weight2'}
                         <span></span>
                         <span class="weight"><input type="number" value={statGroup.weights[choiceKey] ?? 1} oninput={(event) => setWeight(statGroup.key, choiceKey, event.currentTarget.value)} placeholder="weight" /></span>
@@ -1141,9 +1170,11 @@
                 {/each}
                 <div class="stat-add">
                   <input value={statTargetGroup === statGroup.key ? statQuery : ''} onfocus={() => focusStatGroup(statGroup.key)} onblur={() => (showStatSuggestions = false)} onkeydown={(event) => { if (event.key === 'Escape') showStatSuggestions = false }} oninput={(event) => { focusStatGroup(statGroup.key); statQuery = event.currentTarget.value }} placeholder={t('mk.addStat')} aria-label={`${t('mk.filterN', statGroups.indexOf(statGroup) + 1)}: ${t('mk.addStat')}`} spellcheck="false" />
-                  {#if statTargetGroup === statGroup.key && showStatSuggestions && statSuggestions.length}
+                  {#if statTargetGroup === statGroup.key && showStatSuggestions && (statSuggestions.length || affinitySuggestions.length)}
                     <div class="stat-suggestions" role="presentation" onmousedown={(event) => event.preventDefault()}>
-                      {#each statSuggestions as stat}<button class:unlikely={rollMark(stat.id) === 'never'} title={rollMark(stat.id) === 'never' ? t('mk.notOnBaseHint') : rollMark(stat.id) === 'unique' ? t('mk.uniqueOnlyHint') : undefined} onclick={() => addStat(stat, statGroup.key)}><small>{stat.type}</small><span>{stat.text}</span></button>{/each}
+                      {#if affinitiesFirst}{@render affinityRows(statGroup.key)}{/if}
+                      {#each statSuggestions as stat}<button class={statKind(stat.id)} class:unlikely={rollMark(stat.id) === 'never'} title={rollMark(stat.id) === 'never' ? t('mk.notOnBaseHint') : rollMark(stat.id) === 'unique' ? t('mk.uniqueOnlyHint') : undefined} use:affinityTip={{ stat: stat.id }} onclick={() => addStat(stat, statGroup.key)}><small>{stat.type}</small><span>{stat.text}</span></button>{/each}
+                      {#if !affinitiesFirst}{@render affinityRows(statGroup.key)}{/if}
                     </div>
                   {/if}
                 </div>
@@ -1187,6 +1218,7 @@
     {/if}
   </div>
 </main>
+<AffinityTip />
 
 <style>
   .search-actions{display:flex;gap:5px;position:sticky;bottom:0;margin-top:7px;z-index:25}
@@ -1198,13 +1230,18 @@
   header{height:36px;flex:0 0 36px;display:flex;align-items:center;gap:7px;padding:0 8px;border-bottom:1px solid var(--ui-line-strong,#4b4a3e);background:var(--ui-surface-3,#151715);--wails-draggable:drag;font-size:11px}header .mark{width:20px;height:20px}header strong{font-family:var(--serif);color:var(--gold-bright)}header .league{flex:1;overflow:hidden;text-overflow:ellipsis;color:var(--muted);white-space:nowrap}header button{--wails-draggable:no-drag;border:0;background:none;color:var(--ui-text-2,#aaa);font-size:17px}
   .workspace{min-height:0;flex:1;display:grid;grid-template-columns:176px minmax(245px,.9fr) minmax(280px,1.1fr);overflow:hidden}.workspace.saved-collapsed{grid-template-columns:28px minmax(245px,.9fr) minmax(280px,1.1fr)}.workspace.no-advanced{grid-template-columns:176px 1fr}.workspace.no-advanced.saved-collapsed{grid-template-columns:28px 1fr}
   .saved-pane{position:relative;min-width:0;overflow:hidden;border-right:1px solid var(--ui-line,#3a392f);background:var(--ui-sunk,#11130f)}.saved-pane.collapsed{background:var(--ui-surface-2,#20221d)}.saved-toggle{position:absolute;z-index:3;top:7px;right:4px;width:19px;height:22px;border:1px solid var(--ui-line-strong,#45443a);background:var(--ui-surface-2,#24261f);color:var(--ui-gold-bright,#b8ae91)}.saved-title{height:36px;display:flex;align-items:center;padding:0 26px 0 8px;border-bottom:1px solid var(--ui-line,#38382f);color:var(--ui-gold-bright,#d6ccb0);font-family:var(--serif);font-size:10px}.save-box{display:grid;gap:5px;padding:7px}.save-box input{min-width:0;width:100%;padding:6px;border:1px solid var(--ui-line-strong,#414139);background:var(--ui-surface,#171916);color:var(--ui-gold-bright,#ccc6b2);font-size:9px}.save-box button{padding:6px;border:1px solid var(--ui-line-strong,#665b40);background:var(--ui-surface-2,#20221d);color:var(--gold-bright);font-size:9px}.save-box button:disabled{opacity:.4}.save-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px}.save-error{margin:0 7px 7px;color:var(--ui-bad,#df8179);font-size:8px}.saved-list{height:calc(100% - 98px);overflow:auto;padding:3px 5px 8px}.saved-row{position:relative;display:grid;grid-template-columns:1fr 17px 17px;width:100%;margin-bottom:4px;border:1px solid var(--ui-line,#30322b);background:var(--ui-surface,#191b17)}.saved-row:hover{border-color:var(--ui-line-strong,#756847);background:var(--ui-hover,#23251e)}.saved-load{min-width:0;display:grid;grid-template-columns:12px 1fr;gap:2px 3px;padding:6px 3px 6px 5px;border:0;background:none;text-align:left}.saved-load>span{grid-row:1/3;color:var(--ui-gold,#9f9067)}.saved-load b{overflow:hidden;text-overflow:ellipsis;color:var(--ui-gold-bright,#d2c8aa);font-size:8px;white-space:nowrap}.saved-load i{overflow:hidden;text-overflow:ellipsis;color:var(--ui-muted,#737a78);font-size:7px;font-style:normal;white-space:nowrap}.saved-delete{padding:0;border:0;border-left:1px solid var(--ui-line,#2f302a);background:none;color:var(--ui-gold,#817a69);font-size:13px}.saved-delete:hover{color:var(--ui-bad,#df8179)}
-  .search-pane{position:relative;min-width:0;padding:8px;overflow:auto;border-right:1px solid var(--ui-line,#37372f)}.tabs{display:grid;grid-template-columns:repeat(4,1fr);margin:-8px -8px 8px}.tabs button{padding:8px 3px;border:0;border-bottom:1px solid var(--ui-line,#34362f);background:var(--ui-surface,#171917);color:var(--ui-muted,#898d85);font-size:9px}.tabs button.on{color:var(--gold-bright);border-bottom:2px solid var(--gold);background:var(--ui-hover,#20221e)}.item-search{position:relative;display:grid;grid-template-columns:1fr 34px;gap:5px;margin-bottom:7px}.item-search>input{min-width:0;padding:7px;border:1px solid var(--ui-line-strong,#46463d);background:var(--ui-sunk,#111311);font-size:10px}.item-search>button{border:1px solid var(--ui-line-strong,#5b543f);background:var(--ui-surface-2,#20221e);color:var(--gold-bright);font-size:17px}.suggestions,.stat-suggestions{position:absolute;z-index:30;top:100%;left:0;right:39px;max-height:260px;overflow:auto;border:1px solid var(--ui-line-strong,#555042);background:var(--ui-sunk,#111310);box-shadow:0 10px 30px var(--ui-shadow,#000)}.suggestions button,.stat-suggestions button{display:flex;width:100%;justify-content:space-between;gap:8px;padding:7px;border:0;border-bottom:1px solid var(--ui-line,#282a25);background:transparent;text-align:left;font-size:9px}.suggestions button:hover,.stat-suggestions button:hover{background:var(--ui-hover,#25271f)}.suggestions span{color:var(--muted)}.search-button{position:sticky;bottom:0;width:100%;margin-top:7px;padding:8px;border:1px solid var(--ui-line-strong,#8c7b50);background:var(--ui-surface,#171917);color:var(--gold-bright);font-family:var(--serif);font-size:10px;font-weight:bold}.search-button:hover{background:var(--ui-hover,#25261f)}.search-button:disabled{opacity:.5}
+  .search-pane{position:relative;min-width:0;padding:8px;overflow:auto;border-right:1px solid var(--ui-line,#37372f)}.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:-8px -8px 8px}.tabs button{padding:8px 3px;border:0;border-bottom:1px solid var(--ui-line,#34362f);background:var(--ui-surface,#171917);color:var(--ui-muted,#898d85);font-size:9px}.tabs button.on{color:var(--gold-bright);border-bottom:2px solid var(--gold);background:var(--ui-hover,#20221e)}.item-search{position:relative;display:grid;grid-template-columns:1fr 34px;gap:5px;margin-bottom:7px}.item-search>input{min-width:0;padding:7px;border:1px solid var(--ui-line-strong,#46463d);background:var(--ui-sunk,#111311);font-size:10px}.item-search>button{border:1px solid var(--ui-line-strong,#5b543f);background:var(--ui-surface-2,#20221e);color:var(--gold-bright);font-size:17px}.suggestions,.stat-suggestions{position:absolute;z-index:30;top:100%;left:0;right:39px;max-height:260px;overflow:auto;border:1px solid var(--ui-line-strong,#555042);background:var(--ui-sunk,#111310);box-shadow:0 10px 30px var(--ui-shadow,#000)}.suggestions button,.stat-suggestions button{display:flex;width:100%;justify-content:space-between;gap:8px;padding:7px;border:0;border-bottom:1px solid var(--ui-line,#282a25);background:transparent;text-align:left;font-size:9px}.suggestions button:hover,.stat-suggestions button:hover{background:var(--ui-hover,#25271f)}.suggestions span{color:var(--muted)}.search-button{position:sticky;bottom:0;width:100%;margin-top:7px;padding:8px;border:1px solid var(--ui-line-strong,#8c7b50);background:var(--ui-surface,#171917);color:var(--gold-bright);font-family:var(--serif);font-size:10px;font-weight:bold}.search-button:hover{background:var(--ui-hover,#25261f)}.search-button:disabled{opacity:.5}
   .advanced{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--ui-surface,#171914)}.advanced-title{display:flex;flex:0 0 auto;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--ui-line-strong,#48483c);background:var(--ui-surface-2,#2b2d27);color:var(--ui-gold-bright,#d8cfb1);font-family:var(--serif);font-size:10px}.advanced-title button{border:0;background:none;color:var(--ui-muted,#999)}.advanced-scroll{min-height:0;flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:7px}.filter-group{border:1px solid var(--ui-line,#33352f);margin-bottom:7px;background:var(--ui-sunk,#11130f)}.filter-group h2{margin:0 0 6px;padding:7px 8px;background:var(--ui-surface-3,#30322c);color:var(--ui-gold-bright,#ddd4b5);font-family:var(--serif);font-size:10px}.filter-row,.status-line{display:grid;grid-template-columns:minmax(90px,.85fr) minmax(112px,1.15fr);align-items:center;gap:6px;padding:4px 8px;color:var(--ui-gold-bright,#d0c7a9)}.filter-row>span:first-child{font-size:9px}.filter-row input,.filter-row select,.status-line select,.stat-add input{min-width:0;width:100%;padding:6px;border:1px solid var(--ui-line-strong,#414139);border-radius:2px;background:var(--ui-surface-2,#20221d);color:var(--ui-gold-bright,#ccc6b2);font-size:9px}.minmax{display:grid;grid-template-columns:1fr 1fr;gap:5px}.stat-add{position:relative;margin:7px 8px 9px}.stat-suggestions{right:0;max-height:320px}.stat-suggestions button{justify-content:flex-start}.stat-suggestions small{flex:0 0 52px;color:var(--ui-ok,#77a070);text-transform:uppercase}.stat-suggestions span{color:var(--ui-gold-bright,#c3bda8)}
   .stat-group{margin:7px 8px;border:1px solid var(--ui-line,#34362f);background:var(--ui-sunk,#0d0f0d)}.stat-group-head{display:grid;grid-template-columns:minmax(72px,105px) minmax(90px,120px) 1fr 22px;gap:5px;align-items:center;padding:5px;border-bottom:1px solid var(--ui-line,#303229)}.stat-group-head select,.stat-group-head input{min-width:0;width:100%;padding:5px;border:1px solid var(--ui-line-strong,#504b3c);background:var(--ui-surface-3,#20221d);color:var(--ui-gold-bright,#d7cfb5);font-size:9px}.stat-group-head>span{color:var(--ui-ok,#6f9c6c);font-size:8px;font-weight:bold}.stat-group-head button,.stat-choice>button{border:0;background:none;color:var(--ui-gold,#9b9380);font-size:14px}.stat-group-head button:disabled{opacity:.25}.stat-choice{display:grid;grid-template-columns:minmax(0,1fr) 42px 94px 18px 20px;gap:5px;align-items:center;padding:5px;border-top:1px solid var(--ui-line,#23251f)}.stat-choice.off{opacity:.5}.stat-choice>button.stat-sort{padding:0;font-size:11px;color:var(--ui-gold,#6f6a5a)}.stat-choice>button.stat-sort:hover:not(:disabled){color:var(--gold-bright)}.stat-choice>button.stat-sort.on{color:var(--gold-bright)}.stat-choice>button.stat-sort:disabled{opacity:.3}.stat-choice>label{display:flex;gap:6px;align-items:flex-start;min-width:0;color:var(--ui-text,#aeb9d5);font-size:9px}.stat-choice>label input{position:absolute;opacity:0}.stat-choice>label i{flex:0 0 10px;width:10px;height:10px;margin-top:2px;transform:rotate(45deg);border:1px solid var(--gold-dim)}.stat-choice>label input:checked+i{background:var(--gold);box-shadow:inset 0 0 0 3px var(--ui-shadow,#17191b)}.stat-choice>label span{overflow-wrap:anywhere}.stat-choice .minmax input,.stat-choice .weight input{min-width:0;width:100%;padding:4px;border:1px solid var(--ui-line,#3d3a31);background:var(--ui-sunk,#111313);color:var(--gold-bright)}.add-group{display:block;margin:0 8px 8px auto;padding:6px 8px;border:1px solid var(--ui-line-strong,#716342);background:var(--ui-surface,#191b17);color:var(--gold-bright);font-family:var(--serif);font-size:9px}
   /* Tier list: a native select laid invisibly over a short label, so the row
      shows "T2" while the open list shows every tier with its range. */
   .tier-pick{position:relative;display:flex;align-items:center;justify-content:space-between;height:100%;min-height:22px;padding:0 4px;border:1px solid var(--ui-line,#3d3a31);background:var(--ui-sunk,#111313);color:#6f6a5a;font-size:9px}.tier-pick.set{border-color:var(--ui-line-strong,#6d5f3e);color:var(--gold-bright)}.tier-pick b{font-weight:bold}.tier-pick i{font-style:normal;font-size:8px;opacity:.7}.tier-pick:hover{border-color:var(--gold-dim)}.tier-pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
   .tier-miss{display:flex;align-items:center;justify-content:center;color:#d9924a;font-size:12px;cursor:help}.tier-miss.unique{color:#af6025}.stat-choice.cannot>label span{color:var(--ui-gold-bright,#c9a27a)}
+  /* A stat's kind, in the colours the item cards give it: the same wording is
+     a stat of its own when fractured, desecrated, crafted… */
+  .stat-kind{display:inline-block;margin-left:5px;padding:0 4px;border:1px solid currentColor;border-radius:2px;color:var(--ui-muted,#8b9080);font-size:9px;line-height:1.35;vertical-align:baseline;white-space:nowrap}
+  .fractured .stat-kind,.stat-suggestions .fractured small{color:#c9aa71}.desecrated .stat-kind,.stat-suggestions .desecrated small{color:#7fc48f}.crafted .stat-kind,.stat-suggestions .crafted small{color:#c6d2f2}.implicit .stat-kind,.stat-suggestions .implicit small{color:#7f95cf}
+  .affinity-line{display:block;margin-top:1px;color:var(--ui-muted,#8b9080);font-style:normal;font-size:9.5px}.affinity-line b{color:var(--gold-bright);font-weight:600}
   .stat-suggestions button.unlikely{opacity:.45}.stat-suggestions button.unlikely:hover{opacity:.8}
   /* Collapsible section heads with the number of filters set in them. */
   .filter-group.closed{margin-bottom:4px}.filter-group.closed h2{margin:0}

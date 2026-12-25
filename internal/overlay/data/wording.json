@@ -1,5 +1,5 @@
 {
-"version": "1.0.0.2",
+"version": "1.0.1.1",
 "note": "Path of Exile 2 game files (stat descriptions): stats the game words differently by value",
 "groups": [
 [
@@ -1673,8 +1673,8 @@
 "Dodging can expend up to # Owl Feathers, granting Primal Bounty 100% more\nEmpowerment effect per additional Feather expended"
 ],
 [
-"Non-Instant Skills with Cooldowns have # Cooldown Use",
-"Non-Instant Skills with Cooldowns have # Cooldown Uses"
+"Non-Instant Skills with Cooldowns have # Cooldown use",
+"Non-Instant Skills with Cooldowns have # Cooldown uses"
 ],
 [
 "Gain 1 Frenzy Charge every # second while at maximum Sacrificial Flame",
@@ -1754,8 +1754,8 @@
 "Inflict # Grasping Vines on Hit"
 ],
 [
-"Non-Instant skills with Cooldowns have # Cooldown Use if you have at least 100 Tribute",
-"Non-Instant skills with Cooldowns have # Cooldown Uses if you have at least 100 Tribute"
+"Non-Instant skills with Cooldowns have # Cooldown use if you have at least 100 Tribute",
+"Non-Instant skills with Cooldowns have # Cooldown uses if you have at least 100 Tribute"
 ],
 [
 "Beams Chain # Time",
@@ -2410,6 +2410,10 @@
 "Always inflict Scorch, Brittle and Sapped with Elemental Hit and Wild Strike Hits"
 ],
 [
+"Empowered Spells are Corrupting",
+"Empowered Spells inflict Corrupted Blood on\nHit equal to #% of Damage Dealt"
+],
+[
 "Enduring Cry grants # additional Endurance Charge",
 "Enduring Cry grants # additional Endurance Charges"
 ],
@@ -2440,6 +2444,10 @@
 [
 "#% chance for Enemies to drop Shocked Ground when Hitting you, no more than once every 2 seconds",
 "Enemies drop Shocked Ground when Hitting you, no more than once every 2 seconds"
+],
+[
+"Enemies in your Presence are Haunted for # second",
+"Enemies in your Presence are Haunted for # seconds"
 ],
 [
 "Every second, inflicts Critical Weakness on enemies in your Presence for # second",
@@ -2546,8 +2554,8 @@
 "Freezing Pulse fires # additional Projectiles"
 ],
 [
-"Frost Shield has # Cooldown Use",
-"Frost SHield has # Cooldown Uses"
+"Frost Shield has # Cooldown use",
+"Frost Shield has # Cooldown uses"
 ],
 [
 "Frozen Legion has # Cooldown Use",
@@ -3322,6 +3330,10 @@
 "Area contains Ritual Altars"
 ],
 [
+"Map contains a Bloodbound Feeder",
+"Map contains # Bloodbound Feeders"
+],
+[
 "Beyond Portals have a #% chance to spawn an additional Beyond Demon",
 "Beyond Portals spawn an additional Beyond Demon"
 ],
@@ -3798,6 +3810,10 @@
 "Area contains a Summoning Circle\nArea contains # Reactivation Runes"
 ],
 [
+"Contains an additional Shrine to Romira",
+"Contains # additional Shrines to Romira"
+],
+[
 "Map has # additional random Prefix",
 "Map has # additional random Prefixes"
 ],
@@ -3947,6 +3963,10 @@
 [
 "Rerolling Favours at Ritual Altars has no Cost the first time",
 "Rerolling Favours at Ritual Altars has no Cost the first # times"
+],
+[
+"Map contains an additional Bloodbound Rogue Exile",
+"Map contains # additional Bloodbound Rogue Exiles"
 ],
 [
 "Rogue Exiles drop an additional Jewel",
@@ -4745,8 +4765,8 @@
 "Trap Rearm time is # seconds"
 ],
 [
-"Skills which Throw Traps have +# Cooldown Use",
-"Skills which Throw Traps have +# Cooldown Uses"
+"Skills which Throw Traps have +# Cooldown use",
+"Skills which Throw Traps have +# Cooldown uses"
 ],
 [
 "Every 10 seconds, take no Damage over Time for # second",
@@ -4905,6 +4925,575 @@
 "Only affects Passives in Large Ring(Very Small-Massive Ring)",
 "Only affects Passives in Very Large Ring(Very Small-Massive Ring)",
 "Only affects Passives in Massive Ring(Very Small-Massive Ring)"
+]
+],
+"negatives": [
+[
+"Breaches open and close #% slower",
+"Breaches open and close #% faster"
+],
+[
+"Reduce Attack, Cast and Movement Speed #% every second during Effect",
+"Increase Attack, Cast and Movement Speed by #% every second during Effect"
+],
+[
+"#% slower start of Energy Shield Recharge",
+"#% faster start of Energy Shield Recharge"
+],
+[
+"#% slower start of Energy Shield Recharge if you've been Stunned Recently",
+"#% faster start of Energy Shield Recharge if you've been Stunned Recently"
+],
+[
+"#% slower start of Energy Shield Recharge when not on Full Life",
+"#% faster start of Energy Shield Recharge when not on Full Life"
+],
+[
+"#% slower start of Energy Shield Recharge while affected by an Archon Buff",
+"#% faster start of Energy Shield Recharge while affected by an Archon Buff"
+],
+[
+"#% slower start of Energy Shield Recharge while Shapeshifted",
+"#% faster start of Energy Shield Recharge while Shapeshifted"
+],
+[
+"#% slower start of Energy Shield Recharge during any Flask Effect",
+"#% faster start of Energy Shield Recharge during any Flask Effect"
+],
+[
+"#% slower start of Energy Shield Recharge while affected by Discipline",
+"#% faster start of Energy Shield Recharge while affected by Discipline"
+],
+[
+"Lose # Life per Enemy Hit with Attacks",
+"Gain # Life per Enemy Hit with Attacks"
+],
+[
+"Removes # of your Life per Enemy Hit",
+"Grants # Life per Enemy Hit"
+],
+[
+"Lose # Life per enemy killed",
+"Gain # Life per enemy killed"
+],
+[
+"Lose # Mana per enemy killed",
+"Gain # Mana per enemy killed"
+],
+[
+"Lose Blood from Blood Crucible #% slower",
+"Lose Blood from Blood Crucible #% faster"
+],
+[
+"#% of maximum Energy Shield Lost per minute",
+"#% of maximum Energy Shield Recharged per second"
+],
+[
+"#% reduced maximum Life and increased Fire Resistance",
+"#% increased maximum Life and reduced Fire Resistance"
+],
+[
+"#% reduced maximum Mana and increased Cold Resistance",
+"#% increased maximum Mana and reduced Cold Resistance"
+],
+[
+"#% reduced Global maximum Energy Shield and increased Lightning Resistance",
+"#% increased Global maximum Energy Shield and reduced Lightning Resistance"
+],
+[
+"Lose # Life per Enemy Hit with Spells",
+"Gain # Life per Enemy Hit with Spells"
+],
+[
+"Lose # Life and Mana per Enemy Hit with Attacks",
+"Gain # Life and Mana per Enemy Hit with Attacks"
+],
+[
+"Removes # of your Life and Mana per Enemy Hit",
+"Grants # Life and Mana per Enemy Hit"
+],
+[
+"Lose # Life for each Ignited Enemy hit with Attacks",
+"Gain # Life for each Ignited Enemy hit with Attacks"
+],
+[
+"Lose # Mana per Enemy Hit with Attacks",
+"Gain # Mana per Enemy Hit with Attacks"
+],
+[
+"Removes # of your Mana per Enemy Hit",
+"Grants # Mana per Enemy Hit"
+],
+[
+"Lose # Energy Shield per Enemy Hit with Attacks",
+"Gain # Energy Shield per Enemy Hit with Attacks"
+],
+[
+"Lose #% of maximum Life on Kill",
+"Recover #% of maximum Life on Kill"
+],
+[
+"Lose #% of maximum Energy Shield on Kill",
+"Recover #% of maximum Energy Shield on Kill"
+],
+[
+"Lose #% of maximum Mana on Kill",
+"Recover #% of maximum Mana on Kill"
+],
+[
+"Lose # Life per Ignited Enemy Killed",
+"Gain # Life per Ignited Enemy Killed"
+],
+[
+"Lose # Life when you Block",
+"# Life gained when you Block"
+],
+[
+"Lose # Mana when you Block",
+"# Mana gained when you Block"
+],
+[
+"Lose # Energy Shield when you Block",
+"Gain # Energy Shield when you Block"
+],
+[
+"Lose # Mana per Taunted Enemy Hit",
+"Gain # Mana per Taunted Enemy Hit"
+],
+[
+"Leech #% slower",
+"Leech #% faster"
+],
+[
+"Leech Life #% slower",
+"Leech Life #% faster"
+],
+[
+"Leech Mana #% slower",
+"Leech Mana #% faster"
+],
+[
+"Leech Energy Shield #% slower",
+"Leech Energy Shield #% faster"
+],
+[
+"Can have # fewer Trap placed at a time",
+"Can have up to # additional Trap placed at a time",
+"Can have up to # additional Traps placed at a time"
+],
+[
+"Can have # fewer Traps placed at a time",
+"Can have up to # additional Trap placed at a time",
+"Can have up to # additional Traps placed at a time"
+],
+[
+"Poisons you inflict deal Damage #% slower",
+"Poisons you inflict deal Damage #% faster"
+],
+[
+"Your Hits treat Fire Resistance as #% higher than actual value",
+"Damage Penetrates #% Fire Resistance"
+],
+[
+"Your Hits treat Cold Resistance as #% higher than actual value",
+"Damage Penetrates #% Cold Resistance"
+],
+[
+"Your Hits treat Lightning Resistance as #% higher than actual value",
+"Damage Penetrates #% Lightning Resistance"
+],
+[
+"Lose #% of maximum Life when you Block",
+"Recover #% of maximum Life when you Block"
+],
+[
+"Lose # Life per Elemental Ailment on Enemies Hit with Spells",
+"Gain # Life per Elemental Ailment on Enemies Hit with Spells"
+],
+[
+"Leech Life #% slower per Corrupted Item Equipped",
+"Leech Life #% faster per Corrupted Item Equipped"
+],
+[
+"Leech Mana #% slower per Corrupted Item Equipped",
+"Leech Mana #% faster per Corrupted Item Equipped"
+],
+[
+"Lightning Trap has #% reduced Lightning Trap Cooldown Recovery Rate",
+"Lightning Trap has #% increased Cooldown Recovery Rate"
+],
+[
+"#% less Critical Hit Chance against Enemies on that are Low Life",
+"#% more Critical Hit Chance against Enemies that are on Low Life"
+],
+[
+"Orb of Storms deasl #% reduced Damage",
+"Orb of Storms deals #% increased Damage"
+],
+[
+"#% reduced Heavy Strike  Speed",
+"#% increased Heavy Strike Attack Speed"
+],
+[
+"Fire Trap has #% reduced Fire Trap Cooldown Recovery Rate",
+"Fire Trap has #% increased Cooldown Recovery Rate"
+],
+[
+"Flicker Strike has #% reduced Flicker Strike Cooldown Recovery Rate",
+"Flicker Strike has #% increased Cooldown Recovery Rate"
+],
+[
+"#% reduced Ball Lightning Projectile",
+"#% increased Ball Lightning Projectile Speed"
+],
+[
+"#% reduced Flame Surge with Hits Damage against Burning Enemies",
+"#% increased Flame Surge Damage with Hits against Burning Enemies"
+],
+[
+"Degenerate #% of maximum Life per second while you have a Totem",
+"Regenerate #% of maximum Life per second while you have a Totem"
+],
+[
+"Explosive Arrow has #% reduced Speed",
+"Explosive Arrow has #% increased Attack Speed"
+],
+[
+"Every 3 seconds, Consume a nearby Corpse to Lose #% of maximum Life",
+"Every 3 seconds, Consume a nearby Corpse to Recover #% of maximum Life"
+],
+[
+"Minions have #% slower start of Energy Shield Recharge",
+"Minions have #% faster start of Energy Shield Recharge"
+],
+[
+"Gain Owl Feathers #% slower",
+"Gain Owl Feathers #% faster"
+],
+[
+"#% reduced Magnitude of Imaples inflicted with Spells",
+"#% increased Magnitude of Impales inflicted with Spells"
+],
+[
+"You have #% reduced Chance to Block Attack Damage from in front of you",
+"You have an additional #% Chance to Block Attack Damage from in front of you"
+],
+[
+"Archon recovery period expires #% slower",
+"Archon recovery period expires #% faster"
+],
+[
+"#% reduced Attack Damage against Rare or Unique",
+"#% increased Attack Damage against Rare or Unique Enemies"
+],
+[
+"#% reduced Attack Speed while a Rare or Unique is in your Presence",
+"#% increased Attack Speed while a Rare or Unique Enemy is in your Presence"
+],
+[
+"Attacks used by Ballista have #% reduced Attack Speed",
+"Attacks used by Ballistas have #% increased Attack Speed"
+],
+[
+"Bleeding on you expires #% slower while Moving",
+"Bleeding on you expires #% faster while Moving"
+],
+[
+"Your Scout Towers summon an # fewer minions",
+"Your Scout Towers summon an additional # minions"
+],
+[
+"Your Temporal Towers effects decay #% slower",
+"Your Temporal Towers effects decay #% faster"
+],
+[
+"Your Arc Towers dea #% reduced Damage",
+"Your Arc Towers deal #% increased Damage"
+],
+[
+"Boosted Attacks deal #% reduced Damage",
+"Boosted Skills deal #% increased Damage"
+],
+[
+"Buffs on you expire #% slower",
+"Buffs on you expire #% faster"
+],
+[
+"Shield Charge and Chain Hook have has #% reduced Attack Speed per 10 Rampage Kills",
+"Shield Charge and Chain Hook have #% increased Attack Speed per 10 Rampage Kills"
+],
+[
+"Skills lose Combo #% slower",
+"Skills lose Combo #% faster"
+],
+[
+"#% faster Curse Activation",
+"#% slower Curse Activation"
+],
+[
+"#% faster Curse Activation per 20 Tribute",
+"#% slower Curse Activation per 20 Tribute"
+],
+[
+"Debuffs on you expire #% faster while affected by Haste",
+"Debuffs on you expire #% slower while affected by Haste"
+],
+[
+"Debuffs on you expire #% slower",
+"Debuffs on you expire #% faster"
+],
+[
+"#% slower Dodge Roll if you haven't Dodge Rolled Recently",
+"#% faster Dodge Roll if you haven't Dodge Rolled Recently"
+],
+[
+"#% chance for Damage of Enemies Hitting you to be Lucky",
+"#% chance for Damage of Enemies Hitting you to be Unlucky"
+],
+[
+"Lose # Energy Shield per Enemy Hit while affected by Discipline",
+"Gain # Energy Shield per Enemy Hit while affected by Discipline"
+],
+[
+"Ethereal Knives requires # fewer Projectile Fired to leave each Lingering Blade",
+"Ethereal Knives requires # additional Projectile Fired to leave each Lingering Blade",
+"Ethereal Knives requires # additional Projectiles Fired to leave each Lingering Blade"
+],
+[
+"Ethereal Knives requires # fewer Projectiles Fired to leave each Lingering Blade",
+"Ethereal Knives requires # additional Projectile Fired to leave each Lingering Blade",
+"Ethereal Knives requires # additional Projectiles Fired to leave each Lingering Blade"
+],
+[
+"-# to Evasion Rating while you have Phasing",
+"+# to Evasion Rating while you have Phasing"
+],
+[
+"Gain # fewer Lightning Surge from Triggering Elemental Surge",
+"When you Consume a Charge, Trigger Elemental Surge to gain # Lightning Surge",
+"When you Consume a Charge, Trigger Elemental Surge to gain # Lightning Surges"
+],
+[
+"Lose # Fanatic Charge every second if you've Attacked the past second",
+"Gain # Fanatic Charge every second if you've Attacked in the past second",
+"Gain # Fanatic Charges every second if you've Attacked the past second"
+],
+[
+"Lose # Fanatic Charges every second if you've Attacked the past second",
+"Gain # Fanatic Charge every second if you've Attacked in the past second",
+"Gain # Fanatic Charges every second if you've Attacked the past second"
+],
+[
+"Lose # Fragile Regrowth each second",
+"Gain # Fragile Regrowth each second"
+],
+[
+"Galvanic Field deasl #% reduced Damage",
+"Galvanic Field deals #% increased Damage"
+],
+[
+"Alternating every 5 seconds:\nTake #% less Damage from Hits\nTake #% less Damage over time",
+"Alternating every 5 seconds:\nTake #% more Damage from Hits\nTake #% more Damage over time"
+],
+[
+"Inherent loss of Heat is #% slower",
+"Inherent loss of Heat is #% faster"
+],
+[
+"Your Heavy Stun buildup empties #% slower per 10 Tribute",
+"Your Heavy Stun buildup empties #% faster per 10 Tribute"
+],
+[
+"Your Heavy Stun buildup empties #% slower",
+"Your Heavy Stun buildup empties #% faster"
+],
+[
+"Alert Level reduces by #% per second",
+"Alert Level increases by #% per second"
+],
+[
+"You lose Virulence #% slower",
+"You lose Virulence #% faster"
+],
+[
+"Enemies Hindered by you take #% reduced Elemental",
+"Enemies Hindered by you take #% increased Elemental Damage"
+],
+[
+"#% reduced Damage Taken from Hits from Labyrinth Traps\n#% reduced effectiveness of Damage over Time Debuffs from Labyrinth Traps on Players",
+"#% increased Damage Taken from Hits from Labyrinth Traps\n#% increased effectiveness of Damage over Time Debuffs from Labyrinth Traps on Players"
+],
+[
+"Lose # Life per Enemy Hit while affected by Vitality",
+"Gain # Life per Enemy Hit while affected by Vitality"
+],
+[
+"Lose # Life per Enemy Hit if you have used a Vaal Skill Recently",
+"Gain # Life per Enemy Hit if you have used a Vaal Skill Recently"
+],
+[
+"Lose # Life per Enemy Hit with Attacks if you have dealt a Critical Hit Recently",
+"Gain # Life per Enemy Hit with Attacks if you have dealt a Critical Hit Recently"
+],
+[
+"Leech Life #% slower if you have at least 100 Tribute",
+"Leech Life #% faster if you have at least 100 Tribute"
+],
+[
+"Lose # Life per Blinded Enemy Hit with this Weapon",
+"Gain # Life per Blinded Enemy Hit with this Weapon"
+],
+[
+"Lose # Life per Enemy Hit with this Weapon while you are Leeching",
+"Gain # Life per Enemy Hit with this Weapon while you are Leeching"
+],
+[
+"-#% to all Elemental Resistances per Socket filled",
+"+#% to all Elemental Resistances per Socket filled"
+],
+[
+"-# to Accuracy Rating per 10 Dexterity on Unallocated Passives in Radius",
+"+# to Accuracy Rating per 10 Dexterity on Unallocated Passives in Radius"
+],
+[
+"Lose # Life per Enemy Hit with Main Hand Claw Attacks",
+"Gain # Life per Enemy Hit with Main Hand Claw Attacks"
+],
+[
+"Lose # Mana per Cursed Enemy Hit with Attacks",
+"Gain # Mana per Cursed Enemy Hit with Attacks"
+],
+[
+"Lose # Mana per Enemy Hit with Spells",
+"Gain # Mana per Enemy Hit with Spells"
+],
+[
+"Lose # Mana per Cursed Enemy Hit with Spells",
+"Gain # Mana per Cursed Enemy Hit with Spells"
+],
+[
+"Lose #% of your maximum Mana when you Block",
+"Recover #% of your maximum Mana when you Block"
+],
+[
+"Delirium Reward Bars fill #% slower",
+"Delirium Reward Bars fill #% faster"
+],
+[
+"Delirium Fog in Area dissipates #% slower",
+"Delirium Fog in Area dissipates #% faster"
+],
+[
+"Minions Revive #% slower if all your Minions are Companions",
+"Minions Revive #% faster if all your Minions are Companions"
+],
+[
+"Minions Revive #% slower if you have at least 100 Tribute",
+"Minions Revive #% faster if you have at least 100 Tribute"
+],
+[
+"Minions Revive #% slower",
+"Minions Revive #% faster"
+],
+[
+"Lose # Mana per Enemy Hit with Off Hand Claw Attacks",
+"Gain # Mana per Enemy Hit with Off Hand Claw Attacks"
+],
+[
+"Your Heavy Stun buildup empties #% slower if you've successfully Parried Recently",
+"Your Heavy Stun buildup empties #% faster if you've successfully Parried Recently"
+],
+[
+"Skills have a #% shorter Perfect Timing window",
+"Skills have a #% longer Perfect Timing window"
+],
+[
+"-#% to Physical Damage over Time Multiplier while wielding an Axe or Sword",
+"+#% to Physical Damage over Time Multiplier while wielding an Axe or Sword"
+],
+[
+"Poisons on you expire #% slower",
+"Poisons on you expire #% faster"
+],
+[
+"Projectiles deal #% reduced Damage with Hits to targets at the start\nof their movement, increasing to 0% as they travel farther",
+"Projectiles deal #% increased Damage with Hits to targets at the start\nof their movement, reducing to 0% as they travel farther"
+],
+[
+"Inherent loss of Rage is #% slower",
+"Inherent loss of Rage is #% faster"
+],
+[
+"Inherent loss of Rage is #% slower per 10 Tribute",
+"Inherent loss of Rage is #% faster per 10 Tribute"
+],
+[
+"#% slower start of inherent Rage loss",
+"#% faster start of inherent Rage loss"
+],
+[
+"Lose #% of maximum Life on Kill per 50 Tribute",
+"Recover #% of maximum Life on Kill per 50 Tribute"
+],
+[
+"Lose #% of maximum Mana on Kill per 50 Tribute",
+"Recover #% of maximum Mana on Kill per 50 Tribute"
+],
+[
+"Lose # Runic Ward when you Block",
+"Recover # Runic Ward when you Block"
+],
+[
+"Lose # Runic Ward when a Charm is used",
+"Recover # Runic Ward when a Charm is used"
+],
+[
+"Lose # Life on dealing an Opening Blow",
+"Gain # Life on dealing an Opening Blow"
+],
+[
+"Your Hits treat Chaos Resistance as #% higher than actual value",
+"Damage Penetrates #% Chaos Resistance"
+],
+[
+"Remnants must be collected from #% closer if you have at least 100 Tribute",
+"Remnants can be collected from #% further away if you have at least 100 Tribute"
+],
+[
+"Require # fewer enemies to be Surrounded",
+"Require # additional enemies to be Surrounded"
+],
+[
+"Raised Spectres, Raised Zombies, and Summoned Skeletons have -#% to Critical Damage Bonus",
+"Raised Spectres, Raised Zombies, and Summoned Skeletons have +#% to Critical Damage Bonus"
+],
+[
+"#% redcued Spell Damage per 500 Maximum Mana",
+"#% increased Spell Damage per 500 Maximum Mana"
+],
+[
+"Call of Steel #% reduced Use Speed",
+"Call of Steel has #% increased Use Speed"
+],
+[
+"Totems lose -#% to Chaos Resistance",
+"Totems gain +#% to Chaos Resistance"
+],
+[
+"Volcanic Fissure travels #% slower",
+"Volcanic Fissure travels #% faster"
+],
+[
+"Lose #% of maximum Runic Ward on Kill",
+"Recover #% of maximum Runic Ward on Kill"
+],
+[
+"Lose #% of maximum Runic Ward on reaching Maximum Rage",
+"Recover #% of maximum Runic Ward on reaching Maximum Rage"
+],
+[
+"Sorcery Ward recovers #% slower",
+"Sorcery Ward recovers #% faster"
 ]
 ]
 }
