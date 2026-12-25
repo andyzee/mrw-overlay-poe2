@@ -407,6 +407,23 @@ func TestPackCarriesTheAnointTable(t *testing.T) {
 	if _, err := Parse(packOf(t, bad, nil), "dev"); err == nil {
 		t.Error("a table with no passives was accepted")
 	}
+
+	// Among the craft files, where apps before this one take it too.
+	files := sampleFiles(oldCraft)
+	files["craft/data/anoints.json"] = table(anoint.EmbeddedBuilt().Add(time.Hour))
+	if p, err = Parse(packOf(t, files, nil), "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if s.use(p); !p.HasCraft() || p.Anoints() == nil {
+		t.Error("the table among the craft files was not read")
+	}
+	if _, ok := anoint.Load().ByID(42); !ok {
+		t.Error("the table among the craft files is not in use")
+	}
+	files["craft/data/anoints.json"] = bad["anoint/anoints.json"]
+	if _, err := Parse(packOf(t, files, nil), "dev"); err == nil {
+		t.Error("a table with no passives was accepted among the craft files")
+	}
 }
 
 // The carriers' services come among the craft files and are in use when newer

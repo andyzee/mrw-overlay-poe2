@@ -1,9 +1,10 @@
 // Package gamedata loads game data that can change without a new version of
 // the app: the craft window's modifier tables and rules, the campaign guide,
 // the Runeshape recipe table (Expedition), the game-language tables, the
-// anoint table, the Affinity table and the carriers' services. They come as one zip from a release of the data repository;
-// the files built into the app stay as the fallback whenever no pack is
-// there, a pack is broken or it is older than the app's own data.
+// anoint table, the Affinity table and the carriers' services. They come as
+// one zip from a release of the data repository; the files built into the app
+// stay as the fallback whenever no pack is there, a pack is broken or it is
+// older than the app's own data.
 //
 // A pack holds only data (JSON), never code: what the craft engine does with
 // a modifier, an omen or a currency stays in the app.
@@ -49,8 +50,9 @@ const (
 	// Among the craft files, though the craft window has no use for it: apps
 	// before it refuse a pack that holds a file of a kind they do not know,
 	// but take any JSON there.
-	carryFile    = craftDir + "carry-services.json"
-	affinityFile = craftDir + "affinities.json"
+	carryFile       = craftDir + "carry-services.json"
+	affinityFile    = craftDir + "affinities.json"
+	craftAnointFile = craftDir + "anoints.json" // used over anointFile
 )
 
 // craftCore are the craft files a pack with craft data must hold; the
@@ -220,7 +222,11 @@ func Parse(raw []byte, appVersion string) (*Pack, error) {
 		}
 		p.guide = g
 	}
-	if raw, ok := files[anointFile]; ok {
+	for _, name := range []string{anointFile, craftAnointFile} {
+		raw, ok := files[name]
+		if !ok {
+			continue
+		}
 		t, err := anoint.Parse(raw)
 		if err != nil {
 			return nil, fmt.Errorf("anoint: %w", err)
