@@ -37,6 +37,9 @@ pseudo/ T0 pseudo.pseudo_total_mana
 pseudo/ T0 pseudo.pseudo_total_intelligence
   +31 total to Intelligence
   +31 à l'Intelligence au total
+pseudo/ T0 pseudo.pseudo_total_attributes
+  +31 total to Attributes
+  +31 total aux Attributs
 pseudo/ T0 sum.stat_3917489142
   Sum 18: #% increased Rarity of Items found
   

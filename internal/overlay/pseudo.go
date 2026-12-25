@@ -199,6 +199,10 @@ func addTotals(item *Item) {
 	}
 	if attributes > 1 {
 		add("pseudo.pseudo_total_attributes", "+# total to Attributes", sum[pStr]+sum[pDex]+sum[pInt], pStr, pDex, pInt)
+	} else if attributes == 1 {
+		// As with one element below: the total also finds the same number in
+		// another attribute.
+		offer("pseudo.pseudo_total_attributes", "+# total to Attributes", sum[pStr]+sum[pDex]+sum[pInt])
 	}
 	elements := 0
 	firstElement := len(stats)

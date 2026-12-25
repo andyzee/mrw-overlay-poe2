@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"poe2filter/internal/affinity"
 	"poe2filter/internal/anoint"
 	"poe2filter/internal/campaign"
 	"poe2filter/internal/publiccarry"
@@ -406,6 +407,23 @@ func TestPackCarriesTheAnointTable(t *testing.T) {
 	if _, err := Parse(packOf(t, bad, nil), "dev"); err == nil {
 		t.Error("a table with no passives was accepted")
 	}
+
+	// Among the craft files, where apps before this one take it too.
+	files := sampleFiles(oldCraft)
+	files["craft/data/anoints.json"] = table(anoint.EmbeddedBuilt().Add(time.Hour))
+	if p, err = Parse(packOf(t, files, nil), "dev"); err != nil {
+		t.Fatal(err)
+	}
+	if s.use(p); !p.HasCraft() || p.Anoints() == nil {
+		t.Error("the table among the craft files was not read")
+	}
+	if _, ok := anoint.Load().ByID(42); !ok {
+		t.Error("the table among the craft files is not in use")
+	}
+	files["craft/data/anoints.json"] = bad["anoint/anoints.json"]
+	if _, err := Parse(packOf(t, files, nil), "dev"); err == nil {
+		t.Error("a table with no passives was accepted among the craft files")
+	}
 }
 
 // The carriers' services come among the craft files and are in use when newer
@@ -446,6 +464,35 @@ func TestPackCarriesTheCarryServices(t *testing.T) {
 	}
 	if err := s.UseDir(dir); err != nil || !has() {
 		t.Errorf("a folder's list, whatever its time: %v, in use %v", err, has())
+	}
+}
+
+// The Affinity table comes among the craft files too, and is in use when newer
+// than the app's own.
+func TestPackCarriesTheAffinityTable(t *testing.T) {
+	t.Cleanup(func() { affinity.Use(nil) })
+	pack := func(built time.Time, bonus string) map[string][]byte {
+		files := sampleFiles(oldCraft)
+		files["craft/data/affinities.json"] = []byte(fmt.Sprintf(`{"version":1,"game":"9.9","built":%q,"affinities":[`+
+			`{"stat":"explicit.stat_1|1","name":"Pack Affinity","tag":"Fire","bonuses":[%q]}]}`, built.Format(time.RFC3339), bonus))
+		return files
+	}
+	has := func() bool { return affinity.Load().Affinities[0].Name == "Pack Affinity" }
+	s := &Store{craftBuiltIn: newCraft}
+	for _, c := range []struct {
+		later time.Duration
+		want  bool
+	}{{time.Hour, true}, {-time.Hour, false}} {
+		p, err := Parse(packOf(t, pack(affinity.EmbeddedBuilt().Add(c.later), "A"), nil), "dev")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.use(p); has() != c.want || s.Status().Craft {
+			t.Errorf("table %v later: in use %v, craft %v", c.later, has(), s.Status().Craft)
+		}
+	}
+	if _, err := Parse(packOf(t, pack(affinity.EmbeddedBuilt().Add(time.Hour), " "), nil), "dev"); err == nil {
+		t.Error("a table with an empty bonus was accepted")
 	}
 }
 
