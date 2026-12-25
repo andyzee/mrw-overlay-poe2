@@ -7,6 +7,8 @@ export type QueryNames = {
   filter: (group: string, id: string) => string
   option: (group: string, id: string, option: string) => string
   stat: (id: string) => string
+  // The stat's name with its kind (statKind.ts): "Spirit (fractured)".
+  withKind: (name: string, id: string) => string
 }
 
 // "+#% to Cold Resistance" reads better as "Cold Resistance" in a list; a
@@ -26,7 +28,7 @@ export function searchParts(query: Query, names: QueryNames): string[] {
     else others.push(names.filter(filter.group, filter.id))
   }
   const stats = query.groups?.length ? query.groups.flatMap((group) => group.stats ?? []) : query.stats ?? []
-  const texts = stats.filter((stat) => !stat.disabled).map((stat) => shortStat(names.stat(stat.id)))
+  const texts = stats.filter((stat) => !stat.disabled).map((stat) => names.withKind(shortStat(names.stat(stat.id)), stat.id))
   return [...new Set([...category, ...texts, ...others].filter(Boolean))]
 }
 

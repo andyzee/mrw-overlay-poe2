@@ -12,6 +12,7 @@
   import MarketRegexCopy from './lib/MarketRegexCopy.svelte'
   import SearchSelect from './lib/SearchSelect.svelte'
   import { wordMatcher } from './lib/wordMatch'
+  import { statKind, withKind } from './lib/statKind'
   import { marketItemFromDraft, editMarketIdentity, rollNote } from './lib/marketIdentity'
   import { searchParts, savedDetail, type QueryNames } from './lib/searchName'
   import { buildMarketRegex } from './lib/marketRegex'
@@ -96,6 +97,7 @@
     filter: (group, id) => catalog?.filters?.find((entry) => entry.id === group)?.filters?.find((entry) => entry.id === id)?.text ?? '',
     option: (group, id, option) => catalog?.filters?.find((entry) => entry.id === group)?.filters?.find((entry) => entry.id === id)?.option?.options?.find((entry) => entry.id === option)?.text ?? '',
     stat: (id) => statById.get(id)?.text ?? '',
+    withKind,
   }
 
   // A search without an item goes by its category, else by its first stat or filter.
@@ -177,7 +179,8 @@
     // "spell critical damage" finds "Critical Spell Damage Bonus".
     if (statQuery.trim().length < 2) return []
     const matches = wordMatcher(statQuery)
-    const hits = statEntries.filter((entry) => matches(entry.text))
+    // Its kind counts as part of the name: "fractured spirit".
+    const hits = statEntries.filter((entry) => matches(`${statKind(entry.id)} ${entry.text}`))
     // With a known base, the modifiers it rolls come first; ones it cannot
     // roll stay in the list, last and dimmed (the data can lag a new patch).
     // The list scrolls: a broad word ("critical") must not cut off the line
@@ -200,7 +203,8 @@
       const sortKey = choice?.selected ? statSortKey(choice.mod.statId) : ''
       if (!sortKey || seen.has(sortKey)) continue
       seen.add(sortKey)
-      out.push({ key: sortKey, label: shortStat(choice!.mod.text), title: choice!.mod.text })
+      const id = choice!.mod.statId
+      out.push({ key: sortKey, label: withKind(shortStat(choice!.mod.text), id), title: withKind(choice!.mod.text, id) })
     }
     return out
   })
@@ -225,7 +229,8 @@
     sort = nextSort(sort, key)
     if (key.startsWith('stat.') && label && !statSortOptions.some((option) => option.key === key)) {
       const text = label.replace(/\n/g, ' ')
-      pickedStat = { key, label: shortStat(text.replace(/[+-]?\d+(\.\d+)?/g, '#')), title: text }
+      const id = key.slice('stat.'.length)
+      pickedStat = { key, label: withKind(shortStat(text.replace(/[+-]?\d+(\.\d+)?/g, '#')), id), title: withKind(text, id) }
     } else if (!key.startsWith('stat.') || statSortOptions.some((option) => option.key === key)) {
       pickedStat = null
     }
@@ -1105,8 +1110,9 @@
                 {#each statGroup.choiceKeys as choiceKey (choiceKey)}
                   {@const choice = choiceForKey(choiceKey)}
                   {#if choice}
-                    <div class="stat-choice" class:off={!choice.selected} class:cannot={choiceMark(choice) === 'never'}>
-                      <label><input type="checkbox" bind:checked={choice.selected} onchange={markDirty} /><i></i><span>{statLabel(choice.mod)}</span></label>
+                    {@const kind = statKind(choice.mod.statId)}
+                    <div class="stat-choice {kind}" class:off={!choice.selected} class:cannot={choiceMark(choice) === 'never'}>
+                      <label><input type="checkbox" bind:checked={choice.selected} onchange={markDirty} /><i></i><span>{statLabel(choice.mod)}{#if kind}<small class="stat-kind">{kind}</small>{/if}</span></label>
                       {#if statGroup.type === 'weight' || statGroup.type === 'weight2'}
                         <span></span>
                         <span class="weight"><input type="number" value={statGroup.weights[choiceKey] ?? 1} oninput={(event) => setWeight(statGroup.key, choiceKey, event.currentTarget.value)} placeholder="weight" /></span>
@@ -1143,7 +1149,7 @@
                   <input value={statTargetGroup === statGroup.key ? statQuery : ''} onfocus={() => focusStatGroup(statGroup.key)} onblur={() => (showStatSuggestions = false)} onkeydown={(event) => { if (event.key === 'Escape') showStatSuggestions = false }} oninput={(event) => { focusStatGroup(statGroup.key); statQuery = event.currentTarget.value }} placeholder={t('mk.addStat')} aria-label={`${t('mk.filterN', statGroups.indexOf(statGroup) + 1)}: ${t('mk.addStat')}`} spellcheck="false" />
                   {#if statTargetGroup === statGroup.key && showStatSuggestions && statSuggestions.length}
                     <div class="stat-suggestions" role="presentation" onmousedown={(event) => event.preventDefault()}>
-                      {#each statSuggestions as stat}<button class:unlikely={rollMark(stat.id) === 'never'} title={rollMark(stat.id) === 'never' ? t('mk.notOnBaseHint') : rollMark(stat.id) === 'unique' ? t('mk.uniqueOnlyHint') : undefined} onclick={() => addStat(stat, statGroup.key)}><small>{stat.type}</small><span>{stat.text}</span></button>{/each}
+                      {#each statSuggestions as stat}<button class={statKind(stat.id)} class:unlikely={rollMark(stat.id) === 'never'} title={rollMark(stat.id) === 'never' ? t('mk.notOnBaseHint') : rollMark(stat.id) === 'unique' ? t('mk.uniqueOnlyHint') : undefined} onclick={() => addStat(stat, statGroup.key)}><small>{stat.type}</small><span>{stat.text}</span></button>{/each}
                     </div>
                   {/if}
                 </div>
@@ -1205,6 +1211,10 @@
      shows "T2" while the open list shows every tier with its range. */
   .tier-pick{position:relative;display:flex;align-items:center;justify-content:space-between;height:100%;min-height:22px;padding:0 4px;border:1px solid var(--ui-line,#3d3a31);background:var(--ui-sunk,#111313);color:#6f6a5a;font-size:9px}.tier-pick.set{border-color:var(--ui-line-strong,#6d5f3e);color:var(--gold-bright)}.tier-pick b{font-weight:bold}.tier-pick i{font-style:normal;font-size:8px;opacity:.7}.tier-pick:hover{border-color:var(--gold-dim)}.tier-pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
   .tier-miss{display:flex;align-items:center;justify-content:center;color:#d9924a;font-size:12px;cursor:help}.tier-miss.unique{color:#af6025}.stat-choice.cannot>label span{color:var(--ui-gold-bright,#c9a27a)}
+  /* A stat's kind, in the colours the item cards give it: the same wording is
+     a stat of its own when fractured, desecrated, crafted… */
+  .stat-kind{display:inline-block;margin-left:5px;padding:0 4px;border:1px solid currentColor;border-radius:2px;color:var(--ui-muted,#8b9080);font-size:9px;line-height:1.35;vertical-align:baseline;white-space:nowrap}
+  .fractured .stat-kind,.stat-suggestions .fractured small{color:#c9aa71}.desecrated .stat-kind,.stat-suggestions .desecrated small{color:#7fc48f}.crafted .stat-kind,.stat-suggestions .crafted small{color:#c6d2f2}.implicit .stat-kind,.stat-suggestions .implicit small{color:#7f95cf}
   .stat-suggestions button.unlikely{opacity:.45}.stat-suggestions button.unlikely:hover{opacity:.8}
   /* Collapsible section heads with the number of filters set in them. */
   .filter-group.closed{margin-bottom:4px}.filter-group.closed h2{margin:0}
