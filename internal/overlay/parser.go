@@ -734,14 +734,9 @@ func matchMod(mod *ItemMod, catalog Catalog, local bool) {
 	wantType := catalogType(mod.Type)
 	exact, fallback := catalogMatches(want, wantType, catalog)
 	if len(exact) == 0 {
-		// The site lists some stats only one way round: "29% reduced Tribute"
-		// is searched as "-29% increased Tribute".
-		for _, swap := range [][2]string{{"reduced", "increased"}, {"increased", "reduced"}, {"less", "more"}, {"more", "less"}} {
-			if !strings.Contains(want, swap[0]) {
-				continue
-			}
-			if swapped, _ := catalogMatches(strings.Replace(want, swap[0], swap[1], 1), wantType, catalog); len(swapped) > 0 {
-				exact = swapped
+		for _, turned := range turnedWordings(want) {
+			if found, _ := catalogMatches(turned, wantType, catalog); len(found) > 0 {
+				exact = found
 				mod.Negated = true
 				for i := range mod.Values {
 					mod.Values[i] = -mod.Values[i]

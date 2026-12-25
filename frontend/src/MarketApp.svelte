@@ -13,6 +13,7 @@
   import SearchSelect from './lib/SearchSelect.svelte'
   import { wordMatcher } from './lib/wordMatch'
   import { statKind, withKind } from './lib/statKind'
+  import { isNegativeSide } from './lib/modDirection'
   import AffinityTip from './lib/AffinityTip.svelte'
   import { affinityHits, mayHaveAffinity } from './lib/affinity'
   import { affinityOf, affinityTip, allAffinities } from './lib/affinityHover.svelte'
@@ -890,7 +891,7 @@
       // GGG names a "reduced" line by its "increased" stat: the roll is then
       // searched as a negative maximum, the way the price check does it.
       const catalogText = statById.get(mod.statId)?.text ?? ''
-      const negated = /\b(reduced|less)\b/i.test(mod.description) && /\b(increased|more)\b/i.test(catalogText)
+      const negated = isNegativeSide(mod.description, catalogText)
       const signed = negated ? values.map((v) => -Math.abs(v)) : values
       // Two affixes of one stat (a hybrid's 41% and a plain 74% increased
       // Energy Shield) are listed apart but searched as their sum. Option

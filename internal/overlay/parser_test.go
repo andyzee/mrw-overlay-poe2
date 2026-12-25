@@ -1041,6 +1041,39 @@ func TestReducedLineMatchesIncreasedStatNegated(t *testing.T) {
 	}
 }
 
+// Some stats have words of their own for the negative side, not only "reduced"
+// for "increased": the site lists "Require # additional enemies" alone.
+func TestNegativeSideInOtherWords(t *testing.T) {
+	catalog := Catalog{Stats: []StatGroup{{ID: "explicit", Entries: []StatEntry{
+		{ID: "explicit.stat_2267564181", Text: "Require # additional enemies to be Surrounded", Type: "explicit"},
+		{ID: "explicit.stat_2639966148", Text: "Minions Revive #% faster", Type: "explicit"},
+		{ID: "explicit.stat_3695891184", Text: "Gain # Life per enemy killed", Type: "explicit"},
+		{ID: "explicit.stat_1104825894", Text: "#% faster Curse Activation", Type: "explicit"},
+	}}}}
+	for _, c := range []struct {
+		line, stat string
+		value      float64
+		negated    bool
+	}{
+		{"Require 2(4-2) fewer enemies to be Surrounded", "explicit.stat_2267564181", -2, true},
+		{"Require 1 additional enemies to be Surrounded", "explicit.stat_2267564181", 1, false},
+		{"Minions Revive 41(50-30)% slower", "explicit.stat_2639966148", -41, true},
+		{"Lose 10 Life per enemy killed", "explicit.stat_3695891184", -10, true},
+		{"8% slower Curse Activation", "explicit.stat_1104825894", -8, true},
+		{"8% faster Curse Activation", "explicit.stat_1104825894", 8, false},
+	} {
+		raw := "Item Class: Helmets\nRarity: Unique\nConstricting Command\nViper Cap\n--------\nItem Level: 80\n--------\n{ Unique Modifier }\n" + c.line + "\n"
+		item, err := ParseItem(raw, catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mod := item.Mods[0]
+		if mod.StatID != c.stat || mod.Negated != c.negated || len(mod.Values) == 0 || mod.Values[0] != c.value {
+			t.Errorf("%q read as %+v", c.line, mod)
+		}
+	}
+}
+
 func TestTabletUsesAndSingularCatalogWording(t *testing.T) {
 	raw := `Item Class: Tablet
 Rarity: Rare
