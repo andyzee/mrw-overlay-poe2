@@ -857,7 +857,6 @@ export const tr: Record<string, string> = {
   'mk.renameSaved': 'Kaydı yeniden adlandır',
   'mk.noSaved': 'Henüz kayıt yok.',
   'mk.tab.search': 'Arama',
-  'mk.tab.exchange': 'Takas',
   'mk.tab.live': 'Canlı arama',
   'mk.tab.anoint': 'Anoint',
   'an.search': 'Ad ya da etki: crit, movement speed, minion…',

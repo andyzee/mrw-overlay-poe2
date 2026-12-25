@@ -883,7 +883,6 @@ export const en: Record<string, string> = {
   'mk.renameSaved': 'Rename this save',
   'mk.noSaved': 'No saves yet.',
   'mk.tab.search': 'Search',
-  'mk.tab.exchange': 'Exchange',
   'mk.tab.live': 'Live search',
   'mk.tab.anoint': 'Anoints',
   'an.search': 'Name or effect: crit, movement speed, minion…',

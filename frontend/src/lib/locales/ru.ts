@@ -881,7 +881,6 @@ export const ru: Record<string, string> = {
   'mk.renameSaved': 'Переименовать это сохранение',
   'mk.noSaved': 'Сохранений пока нет.',
   'mk.tab.search': 'Поиск',
-  'mk.tab.exchange': 'Обмен',
   'mk.tab.live': 'Лайв-поиск',
   'mk.tab.anoint': 'Помазания',
   'an.search': 'Название или эффект: crit, movement speed, minion…',

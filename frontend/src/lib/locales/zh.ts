@@ -844,7 +844,6 @@ export const zh: Record<string, string> = {
   'mk.renameSaved': '重新命名此紀錄',
   'mk.noSaved': '尚無紀錄。',
   'mk.tab.search': '搜尋',
-  'mk.tab.exchange': '兌換',
   'mk.tab.live': '即時搜尋',
   'mk.tab.anoint': '塗油',
   'an.search': '名稱或效果：crit、movement speed、minion…',
