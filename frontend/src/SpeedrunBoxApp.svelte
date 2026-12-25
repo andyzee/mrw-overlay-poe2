@@ -139,6 +139,7 @@
 {/if}
 
 <style>
+  .placing button { --wails-draggable: no-drag; }
   .box {
     box-sizing: border-box;
     width: 100vw;

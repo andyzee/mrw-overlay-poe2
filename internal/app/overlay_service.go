@@ -49,12 +49,12 @@ func (s *AppService) SaveOverlaySettings(next overlay.Settings) (overlay.Setting
 	next.Normalize()
 	s.overlayMu.Lock()
 	old := s.overlaySettings
-	// On macOS only the panel and price shortcuts are registered.
-	if runtime.GOOS == "darwin" && next.Enabled && next.Hotkey != "" && strings.EqualFold(next.PanelHotkey, next.Hotkey) {
-		s.overlayMu.Unlock()
-		return old, overlay.ErrSameHotkey
-	}
-	if runtime.GOOS != "darwin" && (next.Enabled || next.ChatEnabled) {
+	if runtime.GOOS == "darwin" {
+		if err := validateMacBindings(old, next); err != nil {
+			s.overlayMu.Unlock()
+			return old, err
+		}
+	} else if next.Enabled || next.ChatEnabled {
 		if err := next.DistinctHotkeys(); err != nil {
 			s.overlayMu.Unlock()
 			return old, err

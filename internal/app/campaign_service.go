@@ -131,6 +131,9 @@ func (s *AppService) campaignBoxRect(client image.Rectangle) image.Rectangle {
 
 // PlaceCampaignBox starts placing the campaign box over the game.
 func (s *AppService) PlaceCampaignBox() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("campaign")
+	}
 	w := s.campaignBoxWindow
 	if w == nil {
 		return PlaceNoGame
@@ -154,6 +157,10 @@ func (s *AppService) PlaceCampaignBox() string {
 // FinishCampaignBoxPlace ends placing; with save, the box keeps the place it
 // was dragged to, as a share of the game's client area.
 func (s *AppService) FinishCampaignBoxPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("campaign", save)
+		return
+	}
 	w := s.campaignBoxWindow
 	if w == nil || !s.campaignPlacing.Load() {
 		return

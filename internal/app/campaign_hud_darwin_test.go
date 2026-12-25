@@ -1,9 +1,12 @@
 package app
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"poe2filter/internal/overlay"
 )
 
 func TestMacHUDGameLog(t *testing.T) {
@@ -41,4 +44,29 @@ func TestMacHUDGameLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(custom)
+}
+
+func TestMacHUDPlacement(t *testing.T) {
+	client := image.Rect(-920, 120, -140, 680)
+	for _, width := range []int{265, campaignBoxWidth} {
+		r := image.Rect(125, 105, 125+width, 215).Add(client.Min)
+		if got := clampMacHUD(r, client); got != r {
+			t.Fatalf("in-bounds drag moved: %v -> %v", r, got)
+		}
+		if got := clampMacHUD(r.Add(image.Pt(1000, -1000)), client); got.Min.Y != client.Min.Y || got.Max.X != client.Max.X {
+			t.Fatalf("outside drag: %v", got)
+		}
+	}
+	s := &AppService{}
+	cfg := overlay.DefaultSettings()
+	cfg.CampaignCorner, cfg.SpeedrunCorner, cfg.EarningsCorner = "top-left", "bottom-right", "top-center"
+	if r := s.macHUDRect("campaign", client, cfg); r.Min != client.Min.Add(image.Pt(10, 10)) {
+		t.Fatalf("campaign: %v", r)
+	}
+	if r := s.macHUDRect("speedrun", client, cfg); r.Max != client.Max.Sub(image.Pt(10, 10)) {
+		t.Fatalf("timer: %v", r)
+	}
+	if r := s.macHUDRect("earnings", client, cfg); r.Min.Y != client.Min.Y+10 || r.Min.X != client.Min.X+(client.Dx()-earningsWidth)/2 {
+		t.Fatalf("earnings: %v", r)
+	}
 }

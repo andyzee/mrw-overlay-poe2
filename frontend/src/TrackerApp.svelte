@@ -65,6 +65,9 @@
     AppService.GetOverlaySettings().then((s) => (settings = s)).catch(() => {})
     AppService.GetCampaignGuide().then((g) => (guide = g)).catch(() => {})
     AppService.GetCampaignStatus().then((v) => (campaign = v)).catch(() => {})
+    const offPosition = Events.On('hud-position', () => {
+      AppService.GetOverlaySettings().then((s) => (settings = s)).catch(() => {})
+    })
     const offCampaign = Events.On('campaign-status', (event) => (campaign = event.data as CampaignStatusView))
     const off = Events.On('trade-history', (event) => accept(event.data as TradeHistoryView))
     const offExp = Events.On('expedition-history', (event) => (exp = event.data as ExpeditionHistoryView))
@@ -75,6 +78,7 @@
       off()
       offExp()
       offLoot()
+      offPosition()
       offCampaign()
       offLang()
     }
@@ -465,13 +469,14 @@
           <Toggle checked={!!settings?.campaign_box} label={t('campaign.box')} hint={t('campaign.boxHint')} onchange={(v) => setCampaignBox(v)} />
           {#if settings?.campaign_box}
             <div class="place">
-              {#if isMac}
-                <HudPosition value={settings.campaign_corner} save={(corner) => saveSettings((s) => { s.campaign_corner = corner })} />
-              {:else if campaign?.placing}
+              {#if campaign?.placing}
                 <span class="muted small">{t('tracker.placeHint')}</span>
                 <button class="primary" onclick={() => AppService.FinishCampaignBoxPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishCampaignBoxPlace(false)}>{t('tracker.placeCancel')}</button>
               {:else}
+                {#if isMac}
+                  <HudPosition value={settings.campaign_corner} save={(corner) => saveSettings((s) => { s.campaign_corner = corner })} />
+                {/if}
                 <button onclick={placeCampaign}>{t('tracker.place')}</button>
                 {#if campaignPlaceError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
               {/if}
@@ -836,6 +841,9 @@
                 <button class="primary" onclick={() => AppService.FinishEarningsPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishEarningsPlace(false)}>{t('tracker.placeCancel')}</button>
               {:else}
+                {#if isMac}
+                  <HudPosition value={settings.earnings_corner} save={(corner) => saveSettings((s) => { s.earnings_corner = corner })} />
+                {/if}
                 <button onclick={place}>{t('tracker.place')}</button>
                 {#if placeError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
               {/if}

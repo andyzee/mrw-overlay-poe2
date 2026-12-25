@@ -16,3 +16,8 @@ func macPointerScreen(*application.App) *application.Screen { return nil }
 func (s *AppService) withInteractivePage(pg *page, show func()) { s.pages.with(pg, show) }
 
 func speedrunGameRunning() bool { _, ok := overlay.GameClient(); return ok }
+
+func validateMacBindings(old, next overlay.Settings) error { return nil }
+
+func (*AppService) beginMacPlacement(string) string { return PlaceNoGame }
+func (*AppService) finishMacPlacement(string, bool) {}

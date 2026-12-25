@@ -380,6 +380,9 @@ func (s *AppService) speedrunBoxRect(client image.Rectangle) image.Rectangle {
 
 // PlaceSpeedrunBox starts placing the speedrun box over the game.
 func (s *AppService) PlaceSpeedrunBox() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("speedrun")
+	}
 	w := s.speedrunBoxWindow
 	if w == nil {
 		return PlaceNoGame
@@ -403,6 +406,10 @@ func (s *AppService) PlaceSpeedrunBox() string {
 // FinishSpeedrunBoxPlace ends placing; with save, the box keeps the place it
 // was dragged to, as a share of the game's client area.
 func (s *AppService) FinishSpeedrunBoxPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("speedrun", save)
+		return
+	}
 	w := s.speedrunBoxWindow
 	if w == nil || !s.speedrunPlacing.Load() {
 		return

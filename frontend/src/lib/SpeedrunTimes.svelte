@@ -120,7 +120,7 @@
 
 <div class="card overlay-row">
   <p class="muted small">{t('speedrun.intro')}</p>
-  <Toggle checked={!!status?.on} disabled={!overlayOn} label={t('speedrun.box')} hint={isMac ? t('hud.timerHint') : t('speedrun.boxHint', status?.hotkey || '—')} onchange={(v) => setBox(v)} />
+  <Toggle checked={!!status?.on} disabled={!overlayOn} label={t('speedrun.box')} hint={t('speedrun.boxHint', status?.hotkey || '—')} onchange={(v) => setBox(v)} />
   {#if status?.on}
     <div class="place">
       {#if status.placing}
@@ -130,9 +130,8 @@
       {:else}
         {#if isMac}
           <HudPosition value={position} save={savePosition} />
-        {:else}
-          <button onclick={place}>{t('tracker.place')}</button>
         {/if}
+        <button onclick={place}>{t('tracker.place')}</button>
         <button onclick={() => AppService.ToggleSpeedrunExpanded()}>{status.expanded ? t('speedrun.collapse') : t('speedrun.expand')}</button>
         {#if placeError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
       {/if}

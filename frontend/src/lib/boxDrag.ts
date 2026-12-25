@@ -5,10 +5,17 @@
 // small grip lost it on a quick move, and the button was let go over the
 // game. Buttons inside the box stay buttons. Let go of by a grip, the box
 // keeps its new place.
+import { isMac } from './platform'
 import { AppService } from '../../bindings/poe2filter/internal/app'
 
 export function boxDrag(node: HTMLElement, opts: { box: string }) {
   const { box } = opts
+
+  // Non-activating macOS panels use the same native drag as tool headers.
+  if (isMac) {
+    node.style.setProperty('--wails-draggable', 'drag')
+    return
+  }
 
   function down(e: PointerEvent) {
     if (e.button !== 0 || (e.target as HTMLElement).closest('button')) return

@@ -34,7 +34,16 @@ static void placeHUD(void *handle, int x, int y, int width, int height) {
     if (!primary || !w) return;
     NSRect frame = NSMakeRect(x, NSMaxY(primary.frame) - y - height, width, height);
     if (!NSEqualRects(w.frame, frame)) [w setFrame:frame display:YES];
-    if (!w.isVisible) [w orderFrontRegardless];
+    if (!w.isVisible || !w.ignoresMouseEvents) [w orderFrontRegardless];
+}
+
+static CGRect hudFrame(void *handle) {
+    NSWindow *w = (NSWindow *)handle;
+    NSScreen *primary = [[NSScreen screens] firstObject];
+    if (!primary || !w.isVisible) return CGRectZero;
+    NSRect frame = w.frame;
+    frame.origin.y = NSMaxY(primary.frame) - NSMaxY(frame);
+    return frame;
 }
 */
 import "C"
@@ -44,12 +53,14 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"poe2filter/internal/campaign"
 	"poe2filter/internal/filter"
+	"poe2filter/internal/overlay"
 )
 
 func (s *AppService) startMacGameTools(ctx context.Context) {
@@ -85,12 +96,40 @@ func macGameLogPath(dataDir, support string) string {
 	return ""
 }
 
+func macRect(r C.CGRect) image.Rectangle {
+	x, y := int(r.origin.x), int(r.origin.y)
+	return image.Rect(x, y, x+int(r.size.width), y+int(r.size.height))
+}
+
+func macGameBounds(pid int) image.Rectangle {
+	if pid == 0 {
+		return image.Rectangle{}
+	}
+	return macRect(C.gameWindowBounds(C.pid_t(pid)))
+}
+
+// Geometry, CSS sizes and AppKit frames are all in points even on Retina.
+func (s *AppService) macHUDRect(box string, client image.Rectangle, cfg overlay.Settings) image.Rectangle {
+	var r image.Rectangle
+	switch box {
+	case "campaign":
+		r = boxRect(client, cfg.CampaignCorner, cfg.CampaignX, cfg.CampaignY, 1, campaignBoxWidth, s.boxHeight(box))
+	case "speedrun":
+		r = boxRect(client, cfg.SpeedrunCorner, cfg.SpeedrunX, cfg.SpeedrunY, 1, speedrunBoxWidth, s.boxHeight(box))
+	case "earnings":
+		r = earningsRect(client, cfg.EarningsCorner, cfg.EarningsX, cfg.EarningsY, 1)
+	}
+	return r.Intersect(client)
+}
+
+var macBoxes = [...]string{"campaign", "speedrun", "earnings"}
+
 // A fresh foreground check at presentation time also handles a game switch
 // while a lazy WebView is being created. Loading never opens a box by itself.
 func (s *AppService) watchMacCampaignHUD(ctx context.Context) {
 	tick := time.NewTicker(300 * time.Millisecond)
 	defer tick.Stop()
-	var campaignUp, timerUp bool
+	var up [len(macBoxes)]bool
 	for {
 		select {
 		case <-ctx.Done():
@@ -98,56 +137,119 @@ func (s *AppService) watchMacCampaignHUD(ctx context.Context) {
 		case <-tick.C:
 		}
 		cfg := s.GetOverlaySettings()
-		pid := 0
-		if cfg.Enabled && (cfg.CampaignBox || cfg.SpeedrunBox) && s.macPage.Load() == nil {
-			pid = macFrontGamePID()
-		}
-		var notes, timer image.Rectangle
-		if pid != 0 {
-			id, _ := s.campaignArea.Load().(string)
-			var known bool
-			if cfg.CampaignBox && id != "" {
-				_, _, known = campaign.Find(id)
-			}
-			timed := cfg.SpeedrunBox && s.speedrunShowing()
-			if known || timed {
-				r := C.gameWindowBounds(C.pid_t(pid))
-				x, y := int(r.origin.x), int(r.origin.y)
-				client := image.Rect(x, y, x+int(r.size.width), y+int(r.size.height))
-				// Geometry, CSS sizes and AppKit frames are all in points even on Retina.
-				if !client.Empty() {
-					if known {
-						notes = boxRect(client, cfg.CampaignCorner, cfg.CampaignX, cfg.CampaignY, 1, campaignBoxWidth, s.boxHeight("campaign")).Intersect(client)
-					}
-					if timed {
-						timer = boxRect(client, cfg.SpeedrunCorner, cfg.SpeedrunX, cfg.SpeedrunY, 1, speedrunBoxWidth, s.boxHeight("speedrun")).Intersect(client)
-					}
+		var pid int
+		var known, timed, sales bool
+		if s.macPage.Load() == nil {
+			if cfg.Enabled && cfg.CampaignBox {
+				if id, _ := s.campaignArea.Load().(string); id != "" {
+					_, _, known = campaign.Find(id)
 				}
 			}
+			timed = cfg.Enabled && cfg.SpeedrunBox && s.speedrunShowing()
+			sales = cfg.TradeHistory && cfg.EarningsOverlay
+			if known || timed || sales {
+				pid = macFrontGamePID()
+			}
 		}
-		if notes.Empty() && timer.Empty() && !campaignUp && !timerUp {
+		client := macGameBounds(pid)
+		if client.Empty() && up == [len(macBoxes)]bool{} {
 			continue
 		}
 		application.InvokeSync(func() {
-			if pid == 0 || macFrontGamePID() != pid || s.macPage.Load() != nil {
-				notes, timer = image.Rectangle{}, image.Rectangle{}
+			active := !client.Empty() && macFrontGamePID() == pid && s.macPage.Load() == nil
+			for i, show := range [...]bool{known, timed, sales} {
+				box := macBoxes[i]
+				pg, placing := s.boxWindow(box)
+				if placing {
+					up[i] = false
+					continue
+				}
+				if active && show && s.pages.open(pg, nil) {
+					placeMacHUD(pg, s.macHUDRect(box, client, cfg))
+					up[i] = true
+				} else if up[i] {
+					pg.Hide()
+					up[i] = false
+				}
 			}
-			campaignUp = s.presentMacHUD(s.campaignBoxWindow, notes, campaignUp)
-			timerUp = s.presentMacHUD(s.speedrunBoxWindow, timer, timerUp)
 		})
 	}
 }
 
-func (s *AppService) presentMacHUD(pg *page, r image.Rectangle, wasUp bool) bool {
-	if r.Empty() {
-		if wasUp {
-			pg.Hide()
-		}
-		return false
-	}
-	if !s.pages.open(pg, nil) {
-		return false
-	}
+func placeMacHUD(pg *page, r image.Rectangle) {
 	C.placeHUD(pg.NativeWindow(), C.int(r.Min.X), C.int(r.Min.Y), C.int(r.Dx()), C.int(r.Dy()))
-	return true
+}
+
+func (s *AppService) macPlacement(box string) (*atomic.Bool, func()) {
+	switch box {
+	case "campaign":
+		return &s.campaignPlacing, s.campaignChanged
+	case "speedrun":
+		return &s.speedrunPlacing, s.speedrunChanged
+	default:
+		return &s.earningsPlacing, func() { s.emitTradeHistory(s.GetTradeHistory()) }
+	}
+}
+
+// Only the tracker in the game's Space can lend mouse input to a HUD.
+func (s *AppService) beginMacPlacement(box string) string {
+	return application.InvokeSyncWithResult(func() string {
+		view := s.macPage.Load()
+		pg, _ := s.boxWindow(box)
+		client := macGameBounds(macFrontGamePID())
+		if view == nil || view.page != s.trackerWindow || !view.shown || pg == nil || client.Empty() {
+			return PlaceNoGame
+		}
+		s.cancelMacPlacement()
+		placing, changed := s.macPlacement(box)
+		placing.Store(true)
+		changed()
+		s.pages.with(pg, func() {
+			application.InvokeSync(func() {
+				if !placing.Load() || s.macPage.Load() != view || macFrontGamePID() == 0 {
+					return
+				}
+				pg.SetIgnoreMouseEvents(false)
+				placeMacHUD(pg, s.macHUDRect(box, client, s.GetOverlaySettings()))
+			})
+		})
+		return PlaceOK
+	})
+}
+
+func (s *AppService) cancelMacPlacement() {
+	for _, box := range macBoxes {
+		if _, placing := s.boxWindow(box); placing {
+			s.finishMacPlacement(box, false)
+		}
+	}
+}
+
+func (s *AppService) finishMacPlacement(box string, save bool) {
+	application.InvokeSync(func() {
+		placing, changed := s.macPlacement(box)
+		if !placing.Swap(false) {
+			return
+		}
+		pg, _ := s.boxWindow(box)
+		if s.pages.isReady(pg) {
+			r := macRect(C.hudFrame(pg.NativeWindow()))
+			pg.SetIgnoreMouseEvents(true)
+			pg.Hide()
+			if save && !r.Empty() {
+				if client := macGameBounds(macFrontGamePID()); !client.Empty() {
+					s.saveBoxPosition(box, clampMacHUD(r, client), client)
+					s.trackerWindow.tell("hud-position", box)
+				}
+			}
+		}
+		changed()
+	})
+}
+
+// A native drag may leave the game, including onto a different display.
+func clampMacHUD(r, client image.Rectangle) image.Rectangle {
+	x := max(client.Min.X, min(r.Min.X, client.Max.X-r.Dx()))
+	y := max(client.Min.Y, min(r.Min.Y, client.Max.Y-r.Dy()))
+	return r.Add(image.Pt(x, y).Sub(r.Min))
 }

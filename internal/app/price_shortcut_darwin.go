@@ -126,9 +126,58 @@ func macAccelerator(key string) string {
 	return strings.Join(parts, "+")
 }
 
-type macShortcuts struct {
-	price string
-	panel string
+// Keep price and panel first so an existing Mac binding wins over a
+// previously unused Windows default when loading older profiles.
+const (
+	macPrice = iota
+	macPanel
+	macMarket
+	macCraft
+	macTracker
+	macHide
+	macSplits
+	macKeyCount
+)
+
+type macShortcuts [macKeyCount]string
+
+func macBindings(cfg overlay.Settings) (macShortcuts, error) {
+	var keys macShortcuts
+	keys[macPanel] = cfg.PanelHotkey
+	if cfg.Enabled {
+		keys[macPrice], keys[macMarket], keys[macCraft] = cfg.Hotkey, cfg.MarketHotkey, cfg.CraftHotkey
+		keys[macTracker], keys[macHide] = cfg.TrackerHotkey, cfg.HideHotkey
+		if cfg.SpeedrunBox {
+			keys[macSplits] = cfg.SpeedrunHotkey
+		}
+	}
+	var conflict error
+	for i, key := range keys {
+		if key == "" {
+			continue
+		}
+		keys[i] = macAccelerator(key)
+		for _, previous := range keys[:i] {
+			if strings.EqualFold(previous, keys[i]) {
+				keys[i] = ""
+				conflict = overlay.ErrSameHotkey
+				break
+			}
+		}
+	}
+	return keys, conflict
+}
+
+func validateMacBindings(old, next overlay.Settings) error {
+	// Permit unrelated edits on profiles that already had a collision.
+	if old.Enabled == next.Enabled && old.Hotkey == next.Hotkey && old.PanelHotkey == next.PanelHotkey &&
+		old.MarketHotkey == next.MarketHotkey && old.CraftHotkey == next.CraftHotkey &&
+		old.TrackerHotkey == next.TrackerHotkey && old.HideHotkey == next.HideHotkey &&
+		old.SpeedrunHotkey == next.SpeedrunHotkey && old.SpeedrunBox == next.SpeedrunBox {
+		return nil
+	}
+	_, err := macBindings(next)
+	return err
 }
 
 func (s *AppService) macShortcutKeys(gameActive bool) macShortcuts {
@@ -137,15 +186,11 @@ func (s *AppService) macShortcutKeys(gameActive bool) macShortcuts {
 	if !gameActive || s.hotkeyCapture {
 		return macShortcuts{}
 	}
-	settings := s.overlaySettings
-	keys := macShortcuts{panel: macAccelerator(settings.PanelHotkey)}
-	if settings.Enabled {
-		// Older profiles were allowed to use the panel key for price checking.
-		if strings.EqualFold(settings.Hotkey, settings.PanelHotkey) {
-			keys.panel = ""
-		}
-		if s.macPage.Load() == nil {
-			keys.price = macAccelerator(settings.Hotkey)
+	keys, _ := macBindings(s.overlaySettings)
+	if view := s.macPage.Load(); view != nil {
+		keys[macPrice], keys[macHide], keys[macSplits] = "", "", ""
+		if view.page == s.settingsWindow {
+			return macShortcuts{macPanel: keys[macPanel]}
 		}
 	}
 	return keys
@@ -194,6 +239,9 @@ func (s *AppService) withInteractivePage(pg *page, show func()) {
 // when the page is still loading and has no window to hide yet.
 func (s *AppService) dismissMacPage() {
 	if current := s.macPage.Swap(nil); current != nil && current.shown {
+		if current.page == s.trackerWindow {
+			s.cancelMacPlacement()
+		}
 		current.page.Hide()
 		if current.page == s.settingsWindow {
 			_ = s.SetHotkeyCapture(false)
@@ -202,139 +250,171 @@ func (s *AppService) dismissMacPage() {
 	}
 }
 
-func (s *AppService) showMacPriceSnapshot(snap overlay.Snapshot) {
+type macPress struct {
+	action int
+	key    string
+}
+
+func (s *AppService) currentMacPress(p macPress) bool {
+	return p.key != "" && s.macShortcutKeys(macFrontGamePID() != 0)[p.action] == p.key
+}
+
+func (s *AppService) showMacCard(p macPress, snap overlay.Snapshot) {
+	if p.action == macHide {
+		snap.Mode = "hide"
+	}
 	s.setOverlaySnapshot(snap)
 	s.pages.with(s.overlayWindow, func() {
 		application.InvokeSync(func() {
-			if s.macShortcutKeys(C.frontGamePID() != 0).price != "" {
+			if s.currentMacPress(p) {
 				s.openOverlay(false)
 			}
 		})
 	})
 }
 
-// Only the registered shortcut reads the pasteboard. Switching apps releases
-// the key and invalidates any catalog lookup still in flight.
+// Release all changed bindings before registering replacements, including
+// when two shortcuts have swapped places.
+func (s *AppService) bindMacKeys(prev, next macShortcuts, bound *macShortcuts, press chan<- macPress) {
+	for i, key := range bound {
+		if key != "" && key != next[i] {
+			_ = s.app.GlobalShortcut.Unregister(key)
+			bound[i] = ""
+		}
+	}
+	for i, key := range next {
+		if key == "" || key == prev[i] {
+			continue
+		}
+		p := macPress{i, key}
+		err := s.app.GlobalShortcut.Register(key, func() {
+			select {
+			case press <- p:
+			default:
+			}
+		})
+		if err != nil {
+			log.Printf("macOS shortcut %s: %v", key, err)
+			if i == macPrice {
+				s.showMacCard(p, overlay.Snapshot{Error: err.Error()})
+			}
+			continue
+		}
+		bound[i] = key
+	}
+}
+
+func (s *AppService) macToolShortcut(p macPress) {
+	application.InvokeSync(func() {
+		if !s.currentMacPress(p) {
+			return
+		}
+		view := s.macPage.Load()
+		switch p.action {
+		case macPanel:
+			if view != nil {
+				s.dismissMacPage()
+			} else {
+				s.showPanel()
+			}
+		case macMarket:
+			if view != nil && view.page == s.marketWindow {
+				s.dismissMacPage()
+			} else {
+				s.ShowMarket()
+			}
+		case macTracker:
+			if view != nil && view.page == s.trackerWindow {
+				s.dismissMacPage()
+			} else {
+				s.ShowTracker()
+			}
+		case macCraft:
+			if view != nil && view.page == s.craftWindow {
+				s.dismissMacPage()
+			} else {
+				s.ShowCraft()
+			}
+		case macSplits:
+			go s.ToggleSpeedrunExpanded()
+		}
+	})
+}
+
+// A capture belongs to the shortcut that started it. A new action, a
+// changed binding or leaving the game invalidates the outstanding result.
 func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 	tick := time.NewTicker(150 * time.Millisecond)
 	defer tick.Stop()
-	press := make(chan string, 1)
+	press := make(chan macPress, 1)
+	var wanted, bound macShortcuts
 	var pending <-chan overlay.Snapshot
-	var lastCopy C.long
-	var wanted, panelKey string
-	var panelBound bool
-	panelPress := make(chan string, 1)
-	var bound, opened, askedPermission bool
+	var reading macPress
 	var cancelRead context.CancelFunc
-	defer func() {
+	var lastCopy C.long
+	var askedPermission bool
+	stopRead := func() {
 		if cancelRead != nil {
 			cancelRead()
 		}
-	}()
+		cancelRead, pending = nil, nil
+	}
+	defer stopRead()
 	for {
 		select {
 		case <-ctx.Done():
-			return // Wails releases its shortcuts on shutdown.
-		case key := <-panelPress:
-			if !panelBound || key != panelKey || key != s.macShortcutKeys(C.frontGamePID() != 0).panel {
-				continue
-			}
-			application.InvokeSync(func() {
-				if s.macPage.Load() != nil {
-					s.dismissMacPage()
-				} else {
-					s.showPanel()
-				}
-			})
+			return
 		case <-tick.C:
 			if s.macPage.Load() != nil {
 				application.InvokeSync(func() {
-					if view := s.macPage.Load(); view != nil && (C.frontGamePID() == 0 || view.shown && !bool(C.pageOrdered(view.page.NativeWindow()))) {
+					if view := s.macPage.Load(); view != nil && (macFrontGamePID() == 0 || view.shown && !bool(C.pageOrdered(view.page.NativeWindow()))) {
 						s.dismissMacPage()
 					}
 				})
 			}
-			keys := s.macShortcutKeys(C.frontGamePID() != 0)
-			panel := keys.panel
-			if panel != panelKey && panelBound {
-				_ = s.app.GlobalShortcut.Unregister(panelKey)
-				panelBound = false
-			}
-			// Release the old price registration before binding a reassigned panel key.
-			key := keys.price
-			if key != wanted && bound {
-				_ = s.app.GlobalShortcut.Unregister(wanted)
-				bound = false
-			}
-			if panel != panelKey {
-				panelKey = panel
-				if panel != "" {
-					err := s.app.GlobalShortcut.Register(panel, func() {
-						select {
-						case panelPress <- panel:
-						default:
-						}
-					})
-					panelBound = err == nil
-					if err != nil {
-						log.Printf("panel shortcut %s: %v", panel, err)
-					}
-				}
-			}
-			if key == wanted {
+			keys := s.macShortcutKeys(macFrontGamePID() != 0)
+			if keys == wanted {
 				continue
 			}
-			if cancelRead != nil {
-				cancelRead()
-				cancelRead = nil
-			}
-			if opened {
+			stopRead()
+			if (wanted[macPrice] != "" && wanted[macPrice] != keys[macPrice]) || (wanted[macHide] != "" && wanted[macHide] != keys[macHide]) {
 				s.HideOverlay()
 			}
-			wanted, bound, opened, pending = key, false, false, nil
-			if key == "" {
+			lastCopy = C.pasteboardChangeCount()
+			s.bindMacKeys(wanted, keys, &bound, press)
+			wanted = keys
+		case p := <-press:
+			if bound[p.action] != p.key || !s.currentMacPress(p) {
 				continue
 			}
-			lastCopy = C.pasteboardChangeCount()
-			err := s.app.GlobalShortcut.Register(key, func() {
-				select {
-				case press <- key:
-				default:
-				}
-			})
-			if err != nil {
-				s.showMacPriceSnapshot(overlay.Snapshot{Error: err.Error()})
-				opened = true
-			} else {
-				bound = true
-			}
-		case key := <-press:
-			if key != wanted || !bound || key != s.macShortcutKeys(C.frontGamePID() != 0).price {
+			if p.action != macPrice && p.action != macHide && (p.action != macCraft || s.macPage.Load() != nil) {
+				stopRead()
+				s.macToolShortcut(p)
 				continue
 			}
 			before := C.pasteboardChangeCount()
 			automatic := bool(C.CGPreflightPostEventAccess())
 			if !automatic && before == lastCopy {
 				if pending != nil {
-					continue // No new manual copy to replace the current one.
-				}
-				if opened && s.overlayWindow.IsVisible() {
-					s.HideOverlay()
-					opened = false
 					continue
 				}
-				s.showMacPriceSnapshot(overlay.Snapshot{Error: i18n.T("overlay.macCopyAccess")})
-				opened = true
+				if p.action == macCraft {
+					s.macToolShortcut(p)
+					continue
+				}
+				if s.overlayWindow.IsVisible() {
+					s.HideOverlay()
+					continue
+				}
+				s.showMacCard(p, overlay.Snapshot{Error: i18n.T("overlay.macCopyAccess")})
 				if !askedPermission {
 					askedPermission = true
 					go func() { C.CGRequestPostEventAccess() }()
 				}
 				continue
 			}
-
-			if cancelRead != nil {
-				cancelRead()
-			}
+			stopRead()
+			reading = p
 			lastCopy = before
 			readCtx, cancel := context.WithCancel(ctx)
 			cancelRead = cancel
@@ -343,37 +423,42 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 			posted := automatic && bool(C.postGameCopy())
 			go func() {
 				var raw string
-				if automatic {
-					if posted {
-						raw = awaitMacItemCopy(readCtx, func() bool {
-							return C.frontGamePID() != 0 && C.pasteboardChangeCount() != before
-						}, s.app.Clipboard.Text)
-					}
-				} else if C.frontGamePID() != 0 {
-					// A new manual copy made while the game was active.
+				if posted {
+					raw = awaitMacItemCopy(readCtx, func() bool { return macFrontGamePID() != 0 && C.pasteboardChangeCount() != before }, s.app.Clipboard.Text)
+				} else if !automatic && macFrontGamePID() != 0 {
 					raw, _ = s.app.Clipboard.Text()
 				}
-				// The catalog fetch is shared with the replacement capture.
 				if readCtx.Err() == nil {
 					result <- s.macPriceSnapshot(ctx, raw)
 				}
 			}()
 		case snap := <-pending:
-			cancelRead()
-			cancelRead, pending = nil, nil
-			if !bound || wanted != s.macShortcutKeys(C.frontGamePID() != 0).price {
+			stopRead()
+			if !s.currentMacPress(reading) || s.macPage.Load() != nil {
 				continue
 			}
-			if opened && s.overlayWindow.IsVisible() && snap.Item != nil {
-				previous := s.GetOverlaySnapshot().Item
-				if previous != nil && previous.Raw == snap.Item.Raw {
+			if reading.action == macCraft {
+				item := snap.Item
+				if item != nil && craftClasses[item.Class] {
+					s.rememberItem(item)
+				} else {
+					item = nil
+				}
+				application.InvokeSync(func() {
+					if s.currentMacPress(reading) && s.macPage.Load() == nil {
+						s.showCraftWindow(item)
+					}
+				})
+				continue
+			}
+			if s.overlayWindow.IsVisible() && snap.Item != nil {
+				previous := s.GetOverlaySnapshot()
+				if previous.Item != nil && previous.Item.Raw == snap.Item.Raw && (previous.Mode == "hide") == (reading.action == macHide) {
 					s.HideOverlay()
-					opened = false
 					continue
 				}
 			}
-			s.showMacPriceSnapshot(snap)
-			opened = true
+			s.showMacCard(reading, snap)
 		}
 	}
 }

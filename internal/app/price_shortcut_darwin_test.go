@@ -91,7 +91,7 @@ func TestMacPriceShortcutSettings(t *testing.T) {
 		history:         tradeHistoryState{store: tradehistory.New(dir)},
 		overlaySettings: cfg, overlaySettingsPath: filepath.Join(dir, "overlay.json"),
 	}
-	cfg.Hotkey = "Alt+M"
+	cfg.Hotkey = "Alt+J"
 	if _, err := s.SaveOverlaySettings(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -117,26 +117,42 @@ func TestMacPriceShortcutSettings(t *testing.T) {
 
 func TestMacGameShortcuts(t *testing.T) {
 	cfg := overlay.DefaultSettings()
-	s := &AppService{overlaySettings: cfg}
-	check := func(active bool, panel, price string) {
+	s := &AppService{overlaySettings: cfg, settingsWindow: &page{}}
+	check := func(active bool, want macShortcuts) {
 		t.Helper()
-		if got := s.macShortcutKeys(active); got != (macShortcuts{panel: panel, price: price}) {
-			t.Fatalf("got %+v, want panel=%q price=%q", got, panel, price)
+		if got := s.macShortcutKeys(active); got != want {
+			t.Fatalf("got %q, want %q", got, want)
 		}
 	}
-	check(false, "", "")
-	check(true, "F9", "")
+	check(false, macShortcuts{})
+	check(true, macShortcuts{macPanel: "F9"})
 	s.overlaySettings.Enabled = true
-	check(true, "F9", "Alt+E")
-	s.macPage.Store(&macPageRequest{})
-	check(true, "F9", "")
+	all := macShortcuts{macPanel: "F9", macPrice: "Alt+E", macMarket: "Alt+M", macCraft: "Alt+F", macTracker: "Alt+K", macHide: "Alt+H"}
+	check(true, all)
+	s.overlaySettings.SpeedrunBox = true
+	all[macSplits] = "Alt+T"
+	check(true, all)
+	s.macPage.Store(&macPageRequest{page: &page{}})
+	check(true, macShortcuts{macPanel: "F9", macMarket: "Alt+M", macTracker: "Alt+K", macCraft: "Alt+F"})
+	s.macPage.Store(&macPageRequest{page: s.settingsWindow})
+	check(true, macShortcuts{macPanel: "F9"})
 	s.hotkeyCapture = true
-	check(true, "", "")
+	check(true, macShortcuts{})
 	s.hotkeyCapture = false
 	s.macPage.Store(nil)
-	s.overlaySettings.Hotkey = "f9"
-	check(true, "", "f9")
-	check(false, "", "")
+	s.overlaySettings.Hotkey = "alt+m"
+	all[macPrice], all[macMarket] = "alt+m", ""
+	check(true, all)
+	check(false, macShortcuts{})
+	old := s.overlaySettings
+	s.overlaySettings.EarningsOverlay = true
+	if err := validateMacBindings(old, s.overlaySettings); err != nil {
+		t.Fatal(err)
+	}
+	s.overlaySettings.Hotkey = "Alt+T"
+	if err := validateMacBindings(old, s.overlaySettings); err != overlay.ErrSameHotkey {
+		t.Fatalf("collision: %v", err)
+	}
 }
 
 type priceCardTestWindow struct {

@@ -178,7 +178,7 @@ func (p *pages) add(opt application.WebviewWindowOptions, leave onLeave, closed 
 	opt.Windows.Theme = application.Light
 	// These existing pages also serve as interactive panels in the game's Space.
 	switch opt.Name {
-	case "campaignbox", "speedrunbox":
+	case "campaignbox", "speedrunbox", "earnings":
 		opt.Mac.WindowClass = application.MacWindowClassPanel
 		opt.Mac.PanelPreferences.NonActivating = true
 		opt.Mac.CollectionBehavior = application.MacWindowCollectionBehaviorCanJoinAllSpaces | application.MacWindowCollectionBehaviorFullScreenAuxiliary
