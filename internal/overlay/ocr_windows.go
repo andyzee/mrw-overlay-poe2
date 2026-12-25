@@ -28,16 +28,15 @@ var (
 	procWindowsDeleteString    = combase.NewProc("WindowsDeleteString")
 	procWindowsGetStringRaw    = combase.NewProc("WindowsGetStringRawBuffer")
 
-	gdi32                      = syscall.NewLazyDLL("gdi32.dll")
-	procGetDC                  = user32.NewProc("GetDC")
-	procReleaseDC              = user32.NewProc("ReleaseDC")
-	procCreateCompatibleDC     = gdi32.NewProc("CreateCompatibleDC")
-	procCreateCompatibleBitmap = gdi32.NewProc("CreateCompatibleBitmap")
-	procSelectObject           = gdi32.NewProc("SelectObject")
-	procBitBlt                 = gdi32.NewProc("BitBlt")
-	procGetDIBits              = gdi32.NewProc("GetDIBits")
-	procDeleteObject           = gdi32.NewProc("DeleteObject")
-	procDeleteDC               = gdi32.NewProc("DeleteDC")
+	gdi32                  = syscall.NewLazyDLL("gdi32.dll")
+	procGetDC              = user32.NewProc("GetDC")
+	procReleaseDC          = user32.NewProc("ReleaseDC")
+	procCreateCompatibleDC = gdi32.NewProc("CreateCompatibleDC")
+	procSelectObject       = gdi32.NewProc("SelectObject")
+	procBitBlt             = gdi32.NewProc("BitBlt")
+	procGdiFlush           = gdi32.NewProc("GdiFlush")
+	procDeleteObject       = gdi32.NewProc("DeleteObject")
+	procDeleteDC           = gdi32.NewProc("DeleteDC")
 )
 
 type guid struct {
@@ -189,35 +188,48 @@ type bitmapInfo struct {
 
 // captureScreen copies the screen area as top-down BGRA with opaque alpha.
 func captureScreen(area rect) ([]byte, error) {
-	w, h := area.width(), area.height()
+	runtime.LockOSThread() // a screen DC is released by the thread that got it
+	defer runtime.UnlockOSThread()
 	screen, _, _ := procGetDC.Call(0)
 	if screen == 0 {
 		return nil, errors.New("GetDC failed")
 	}
 	defer procReleaseDC.Call(0, screen)
-	mem, _, _ := procCreateCompatibleDC.Call(screen)
+	return copyArea(screen, area)
+}
+
+// copyArea copies an area of a device context as top-down BGRA with opaque
+// alpha. The picture goes through a bitmap whose memory Windows allocates:
+// on some systems GetDIBits refuses to write into Go's.
+func copyArea(from uintptr, area rect) ([]byte, error) {
+	w, h := area.width(), area.height()
+	if w <= 0 || h <= 0 {
+		return nil, errors.New("empty area")
+	}
+	mem, _, _ := procCreateCompatibleDC.Call(from)
 	if mem == 0 {
 		return nil, errors.New("CreateCompatibleDC failed")
 	}
 	defer procDeleteDC.Call(mem)
-	bmp, _, _ := procCreateCompatibleBitmap.Call(screen, uintptr(w), uintptr(h))
-	if bmp == 0 {
-		return nil, errors.New("CreateCompatibleBitmap failed")
+	info := bitmapInfo{width: w, height: -h, planes: 1, bitCount: 32}
+	info.size = uint32(unsafe.Offsetof(info.colors))
+	var bits unsafe.Pointer
+	bmp, _, err := procCreateDIBSection.Call(mem, uintptr(unsafe.Pointer(&info)), dibRGBColors, uintptr(unsafe.Pointer(&bits)), 0, 0)
+	if bmp == 0 || bits == nil {
+		return nil, fmt.Errorf("CreateDIBSection %dx%d failed: %w", w, h, err)
 	}
 	defer procDeleteObject.Call(bmp)
 	old, _, _ := procSelectObject.Call(mem, bmp)
-	ok, _, _ := procBitBlt.Call(mem, 0, 0, uintptr(w), uintptr(h), screen, uintptr(area.Left), uintptr(area.Top), srcCopy)
-	procSelectObject.Call(mem, old)
-	if ok == 0 {
-		return nil, errors.New("BitBlt failed")
+	if old == 0 {
+		return nil, errors.New("SelectObject failed")
 	}
-	info := bitmapInfo{width: w, height: -h, planes: 1, bitCount: 32}
-	info.size = uint32(unsafe.Offsetof(info.colors))
+	defer procSelectObject.Call(mem, old)
+	if ok, _, err := procBitBlt.Call(mem, 0, 0, uintptr(w), uintptr(h), from, uintptr(area.Left), uintptr(area.Top), srcCopy); ok == 0 {
+		return nil, fmt.Errorf("BitBlt failed: %w", err)
+	}
+	procGdiFlush.Call() // the copy is done before its memory is read
 	pixels := make([]byte, int(w)*int(h)*4)
-	rows, _, _ := procGetDIBits.Call(mem, bmp, 0, uintptr(h), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&info)), dibRGBColors)
-	if int32(rows) != h {
-		return nil, errors.New("GetDIBits failed")
-	}
+	copy(pixels, unsafe.Slice((*byte)(bits), len(pixels)))
 	for i := 3; i < len(pixels); i += 4 {
 		pixels[i] = 255
 	}

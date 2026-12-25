@@ -2,6 +2,9 @@ import type { Item, ItemMod } from '../../bindings/poe2filter/internal/overlay/m
 import { moreIsBetter } from './modDirection'
 import type { EvaluateRequest, SelectedFilter, SelectedStat, SelectedStatGroup } from '../../bindings/poe2filter/internal/trade/models'
 import { t } from './i18n.svelte'
+import { finite, round, searchLines } from './searchLines'
+
+export { pickVersion, round, searchesFractured, withPlain } from './searchLines'
 
 export type ModChoice = {
   mod: ItemMod
@@ -13,6 +16,10 @@ export type ModChoice = {
   tier?: string
   // Shown only under "hidden lines"; without it the parsed line's own mark counts.
   folded?: boolean
+  // The row under a fractured line: the same modifier not fractured (see
+  // withPlain). picked: the player ticked it last, presets keep to it.
+  plain?: boolean
+  picked?: boolean
 }
 
 // ItemToggles are the parts of the item title the user can click out of a
@@ -154,9 +161,9 @@ export function buildRequest(
   toggles: ItemToggles = allOn,
 ): EvaluateRequest {
   // A sum line (weightStats) is not a trade stat; it goes as its own group.
-  const stats: SelectedStat[] = choices
-    .filter((choice) => choice.selected && choice.mod.statId && !choice.mod.weightStats?.length)
-    .map((choice) => ({ id: choice.mod.statId, min: finite(choice.min), max: finite(choice.max) }))
+  const stats: SelectedStat[] = searchLines(choices)
+    .filter((line) => !line.weightStats?.length)
+    .map((line) => ({ id: line.ids[0], min: line.min, max: line.max }))
   const category = toggles.base ? '' : categoryFor(item.class)
   if (category && !filters.some((filter) => filter.group === 'type_filters' && filter.id === 'category')) {
     filters = [...filters, { group: 'type_filters', id: 'category', option: category }]
@@ -184,32 +191,22 @@ export function buildRequest(
 // weight 1 each, the line's value as the group's minimum. Without such lines
 // it returns no groups and the plain stat list is searched.
 export function twinGroups(choices: ModChoice[]): SelectedStatGroup[] {
-  const selected = choices.filter((choice) => choice.selected && choice.mod.statId)
-  if (!selected.some((choice) => choice.mod.altStatIds?.length || choice.mod.weightStats?.length)) return []
+  const selected = searchLines(choices)
+  if (!selected.some((line) => line.ids.length > 1 || line.weightStats?.length)) return []
   const plain: SelectedStat[] = []
   const counts: SelectedStatGroup[] = []
-  for (const choice of selected) {
-    const min = finite(choice.min), max = finite(choice.max)
-    if (choice.mod.weightStats?.length) {
-      counts.push({ type: 'weight2', min, max, stats: choice.mod.weightStats.map((id) => ({ id, weight: 1 })) })
+  for (const { ids, weightStats, min, max } of selected) {
+    if (weightStats?.length) {
+      counts.push({ type: 'weight2', min, max, stats: weightStats.map((id) => ({ id, weight: 1 })) })
       continue
     }
-    if (!choice.mod.altStatIds?.length) {
-      plain.push({ id: choice.mod.statId, min, max })
+    if (ids.length === 1) {
+      plain.push({ id: ids[0], min, max })
       continue
     }
-    const ids = [choice.mod.statId, ...choice.mod.altStatIds]
     counts.push({ type: 'count', min: 1, stats: ids.map((id) => ({ id, min, max })) })
   }
   return [{ type: 'and', stats: plain }, ...counts].filter((group) => (group.stats?.length ?? 0) > 0)
-}
-
-export function round(value: number): number {
-  return Math.round(value * 100) / 100
-}
-
-function finite(value: number | undefined): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
 }
 
 export function resetPropertyRanges(filters: PropertyFilter[], broad: boolean) {

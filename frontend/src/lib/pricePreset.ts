@@ -245,8 +245,16 @@ const affixCountStat = /\.stat_(?:3182714256|718638445)$/
 export function applyPreset(preset: PricePreset, item: Item, choices: ModChoice[], properties: PropertyFilter[]): void {
   if (fixedSelection(item) || low(item.rarity) === 'unique') return
   const picks = new Set(preset === 'quick' ? quickPicks(item, properties).map((p) => p.key) : [])
-  for (const choice of choices) {
+  for (const [i, choice] of choices.entries()) {
     const { mod } = choice
+    if (choice.plain) {
+      // The unfractured version stands in for the line above it once picked.
+      const line = choices[i - 1]
+      choice.folded = line.folded
+      choice.selected = !!choice.picked && line.selected
+      if (choice.selected) line.selected = false
+      continue
+    }
     const own = mod.type !== 'pseudo'
     // Open affix slots are of interest on a crafting base.
     choice.folded = !own && !picks.has(mod.key) && !(preset === 'base' && mod.statId.includes('number_of_empty_'))

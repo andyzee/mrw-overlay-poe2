@@ -53,6 +53,20 @@ test('Special essence replaces a random mod, retaining rarity and total count',(
   assert.match(specialReason(setRarity(createItem(),'Rare'),data,special['essence-of-hysteria']),/Çıkarılacak/);
 });
 
+test('the Sanguar essences of 1.0.1: one for caster weapons, one for martial weapons',async()=>{
+  const sanguar = special['essence-of-the-sanguar'], bloodbound = special['bloodbound-essence'];
+  const wand = await json('Wands.mods.json'), bow = await json('Bows.mods.json'), sceptre = await json('Sceptres.mods.json');
+  assert.deepEqual([wand,bow,sceptre,data].map(d=>applicable(sanguar,d)),[true,false,false,false]);
+  assert.deepEqual([wand,bow,sceptre,data].map(d=>applicable(bloodbound,d)),[false,true,false,false]);
+  for (const [page,rule,text] of [[wand,sanguar,/^Empowered Spells inflict Corrupted Blood/],[bow,bloodbound,/^Critical Hits with this weapon/]]) {
+    const item = manualAdd(setRarity(createItem(page.page),'Rare'),page.mods.find(m=>m.pool==='normal'&&m.affix==='Prefix'),zero);
+    const next = applySpecial(item,page,rule,zero);
+    assert.equal(next.mods.length,1); assert.equal(next.mods[0].affix,'Suffix'); assert.match(next.mods[0].text,text);
+    assert.equal(specialReason({...item,ilvl:63},page,rule),''); assert.ok(specialReason({...item,ilvl:62},page,rule));
+    assert.match(specialReason(setRarity(createItem(page.page),'Rare'),page,rule),/Çıkarılacak/);
+  }
+});
+
 test('Desecrate reserves one slot; reveal yields distinct families and charges no extra currency',()=>{
   const item = setRarity(createItem(),'Rare');
   const next = startReveal(applySpecial(item,data,special['preserved-rib'],zero),data,{},zero);
