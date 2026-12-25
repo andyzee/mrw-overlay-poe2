@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { aboveNormalQuality, applyPreset, defaultPreset, isCraftBase, presetsFor, priceKind, quickPicks, searchesBase, searchesRequirement, startFor } from '../src/lib/pricePreset.ts'
+import { pickVersion, withPlain } from '../src/lib/searchLines.ts'
 
 const mod = (key, text, tier, extra = {}) => ({ key, statId: `explicit.${key}`, text, tier, type: 'explicit', values: [1], ...extra })
 const item = (over) => ({ name: 'Soul Claw', baseType: 'War Wraps', class: 'Gloves', rarity: 'rare', itemLevel: 80, requiredLevel: 65, quality: 0, mods: [], ...over })
@@ -177,4 +178,22 @@ test('the player chooses what each kind of item starts with', () => {
   assert.equal(priceKind(item({ corrupted: true })), 'finished')
   assert.equal(priceKind(item({ class: 'Waystones', corrupted: true })), 'other')
   assert.equal(priceKind(item({ rarity: 'gem' })), null)
+})
+
+test('presets keep to the version of a fractured modifier the player ticked', () => {
+  const amulet = item({
+    class: 'Amulets', fractured: true,
+    mods: [mod('skill', '+3 to Level of all Spell Skills', 1, { type: 'fractured', statId: 'fractured.skill' }), mod('life', '+101 to maximum Life', 4)],
+  })
+  const list = withPlain(choices(amulet))
+  for (const [preset, want] of [['base', ['skill']], ['quick', ['skill', 'life']], ['exact', ['skill', 'life']]]) {
+    applyPreset(preset, amulet, list, [])
+    assert.deepEqual(ticked(list), want)
+  }
+  list[1].selected = true
+  pickVersion(list, list[1])
+  for (const [preset, want] of [['base', ['skill-plain']], ['quick', ['skill-plain', 'life']], ['exact', ['skill-plain', 'life']]]) {
+    applyPreset(preset, amulet, list, [])
+    assert.deepEqual(ticked(list), want)
+  }
 })

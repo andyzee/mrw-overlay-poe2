@@ -49,6 +49,8 @@ export const tr: Record<string, string> = {
   'uiTheme.color.item-outline': "Açık tema yazı konturu",
   'ov.duplicatesHidden': '{0} tekrar gizlendi',
   'ov.modifiableHint': 'Yalnız corrupted, mirrored ya da sanctified olmayan ilanlar. Onları da görmek için tıkla.',
+  'ov.fracture.yesHint': "Bu affix'in fractured olduğu eşyaları ara",
+  'ov.fracture.noHint': "Bu affix'in fractured olmadığı eşyaları ara",
   'startup.label': 'Windows başlangıcında çalıştır',
   'startup.hint': 'Sistem tepsisinde açılır. Varsayılan kapalıdır.',
   'light.label': 'Light version',

@@ -50,6 +50,8 @@ export const en: Record<string, string> = {
   'ov.duplicatesHidden': '{0} duplicates hidden',
   'ov.duplicatesHidden.one': '{0} duplicate hidden',
   'ov.modifiableHint': 'Only listings that are not corrupted, mirrored or sanctified. Click to include them.',
+  'ov.fracture.yesHint': "Search items where this modifier is fractured",
+  'ov.fracture.noHint': "Search items where this modifier is not fractured",
   'startup.label': 'Run at Windows startup',
   'startup.hint': 'Starts in the system tray. Off by default.',
   'light.label': 'Light version',

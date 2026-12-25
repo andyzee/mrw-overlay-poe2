@@ -51,6 +51,8 @@ export const ru: Record<string, string> = {
   'ov.duplicatesHidden.one': '{0} дубликат скрыт',
   'ov.duplicatesHidden.few': '{0} дубликата скрыто',
   'ov.modifiableHint': 'Только лоты без Corrupted, Mirrored и Sanctified. Нажмите, чтобы показать и их.',
+  'ov.fracture.yesHint': "Искать предметы, где это свойство расколото",
+  'ov.fracture.noHint': "Искать предметы, где это свойство не расколото",
   'startup.label': 'Запускать вместе с Windows',
   'startup.hint': 'Запускается в системном трее. По умолчанию выключено.',
   'light.label': 'Облегчённая версия',

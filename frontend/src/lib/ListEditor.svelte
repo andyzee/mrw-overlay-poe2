@@ -51,6 +51,10 @@
           note: p ? t('editor.uniqueOnlyTop', p) : t('editor.uniqueOnly') })
         out.push({ value: r.name + NON_UNIQUE, name: r.name, unique: false, nonUnique: true, note: t('editor.nonUnique') })
         out.push({ value: r.name, name: r.name, unique: false, note: t('editor.allRarities') })
+      } else if (uniqueVariants && r.type === 'base') {
+        // The same entry as "all rarities" above: "crafting base" read as if
+        // only normal items matched.
+        out.push({ value: r.name, name: r.name, unique: false, note: t('editor.allRarities') })
       } else {
         out.push({ value: r.name, name: r.name, unique: false, note: p ? `${r.category} · ${p}` : r.category })
       }
