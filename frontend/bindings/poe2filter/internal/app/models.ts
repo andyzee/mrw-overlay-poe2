@@ -701,6 +701,8 @@ export interface Meta {
     "version": string;
     "dataDir": string;
     "gameDir": string;
+    "macInputReady"?: boolean;
+    "macLogReady"?: boolean;
 
     /**
      * writing somewhere other than the game folder

@@ -4,7 +4,6 @@ package app
 #cgo CFLAGS: -x objective-c
 #cgo LDFLAGS: -framework AppKit -framework CoreGraphics
 #import <AppKit/AppKit.h>
-#import <Carbon/Carbon.h>
 #import <objc/runtime.h>
 
 static NSString *const gameBundleID = @"com.GGG.PathOfExile2";
@@ -20,27 +19,6 @@ static pid_t frontGamePID(void) {
 		NSRunningApplication *app = [[NSWorkspace sharedWorkspace] frontmostApplication];
 		return [app.bundleIdentifier isEqualToString:gameBundleID] ? app.processIdentifier : 0;
 	}
-}
-
-// Target this instance of the game throughout the chord. Set the flags
-// explicitly so Option from the physical hotkey is not part of Control+C.
-static bool postGameCopy(void) {
-	pid_t pid = frontGamePID();
-	if (!pid) return false;
-	const CGKeyCode keys[] = {kVK_Control, kVK_ANSI_C, kVK_ANSI_C, kVK_Control};
-	CGEventRef events[4] = {NULL};
-	bool ready = true;
-	for (int i = 0; i < 4; i++) {
-		events[i] = CGEventCreateKeyboardEvent(NULL, keys[i], i < 2);
-		if (!events[i]) { ready = false; break; }
-		CGEventSetFlags(events[i], i < 3 ? kCGEventFlagMaskControl : 0);
-	}
-	ready = ready && frontGamePID() == pid;
-	for (int i = 0; i < 4 && events[i]; i++) {
-		if (ready) CGEventPostToPid(pid, events[i]);
-		CFRelease(events[i]);
-	}
-	return ready;
 }
 
 // Save the desktop presentation before borrowing this window for a game Space.
@@ -136,12 +114,13 @@ const (
 	macTracker
 	macHide
 	macSplits
-	macKeyCount
+	macChatStart
+	macKeyCount = macChatStart + overlay.MaxChatCommands
 )
 
 type macShortcuts [macKeyCount]string
 
-func macBindings(cfg overlay.Settings) (macShortcuts, error) {
+func macKeyList(cfg overlay.Settings) macShortcuts {
 	var keys macShortcuts
 	keys[macPanel] = cfg.PanelHotkey
 	if cfg.Enabled {
@@ -151,6 +130,19 @@ func macBindings(cfg overlay.Settings) (macShortcuts, error) {
 			keys[macSplits] = cfg.SpeedrunHotkey
 		}
 	}
+	if cfg.ChatEnabled {
+		for i, c := range cfg.ChatCommands() {
+			if i >= overlay.MaxChatCommands {
+				break
+			}
+			keys[macChatStart+i] = c.Hotkey
+		}
+	}
+	return keys
+}
+
+func macBindings(cfg overlay.Settings) (macShortcuts, error) {
+	keys := macKeyList(cfg)
 	var conflict error
 	for i, key := range keys {
 		if key == "" {
@@ -170,10 +162,7 @@ func macBindings(cfg overlay.Settings) (macShortcuts, error) {
 
 func validateMacBindings(old, next overlay.Settings) error {
 	// Permit unrelated edits on profiles that already had a collision.
-	if old.Enabled == next.Enabled && old.Hotkey == next.Hotkey && old.PanelHotkey == next.PanelHotkey &&
-		old.MarketHotkey == next.MarketHotkey && old.CraftHotkey == next.CraftHotkey &&
-		old.TrackerHotkey == next.TrackerHotkey && old.HideHotkey == next.HideHotkey &&
-		old.SpeedrunHotkey == next.SpeedrunHotkey && old.SpeedrunBox == next.SpeedrunBox {
+	if macKeyList(old) == macKeyList(next) {
 		return nil
 	}
 	_, err := macBindings(next)
@@ -189,6 +178,7 @@ func (s *AppService) macShortcutKeys(gameActive bool) macShortcuts {
 	keys, _ := macBindings(s.overlaySettings)
 	if view := s.macPage.Load(); view != nil {
 		keys[macPrice], keys[macHide], keys[macSplits] = "", "", ""
+		clear(keys[macChatStart:])
 		if view.page == s.settingsWindow {
 			return macShortcuts{macPanel: keys[macPanel]}
 		}
@@ -387,13 +377,21 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 			if bound[p.action] != p.key || !s.currentMacPress(p) {
 				continue
 			}
+			if p.action >= macChatStart {
+				if pending == nil {
+					if line := s.macChatLine(p); line != "" {
+						go s.sendChatCommand(line)
+					}
+				}
+				continue
+			}
 			if p.action != macPrice && p.action != macHide && (p.action != macCraft || s.macPage.Load() != nil) {
 				stopRead()
 				s.macToolShortcut(p)
 				continue
 			}
 			before := C.pasteboardChangeCount()
-			automatic := bool(C.CGPreflightPostEventAccess())
+			automatic := macInputReady()
 			if !automatic && before == lastCopy {
 				if pending != nil {
 					continue
@@ -420,14 +418,23 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 			cancelRead = cancel
 			result := make(chan overlay.Snapshot, 1)
 			pending = result
-			posted := automatic && bool(C.postGameCopy())
 			go func() {
+				s.macInput.Lock()
+				if readCtx.Err() != nil {
+					s.macInput.Unlock()
+					return
+				}
+				// A chat paste may have completed while waiting for the lock.
+				// Its clipboard restoration is not a newly copied item.
+				baseline := C.pasteboardChangeCount()
+				posted := automatic && postGameCopy()
 				var raw string
 				if posted {
-					raw = awaitMacItemCopy(readCtx, func() bool { return macFrontGamePID() != 0 && C.pasteboardChangeCount() != before }, s.app.Clipboard.Text)
-				} else if !automatic && macFrontGamePID() != 0 {
+					raw = awaitMacItemCopy(readCtx, func() bool { return macFrontGamePID() != 0 && C.pasteboardChangeCount() != baseline }, s.app.Clipboard.Text)
+				} else if !automatic && before == baseline && macFrontGamePID() != 0 {
 					raw, _ = s.app.Clipboard.Text()
 				}
+				s.macInput.Unlock()
 				if readCtx.Err() == nil {
 					result <- s.macPriceSnapshot(ctx, raw)
 				}

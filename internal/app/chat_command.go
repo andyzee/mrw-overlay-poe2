@@ -2,6 +2,7 @@ package app
 
 import (
 	"log"
+	"runtime"
 	"strings"
 	"time"
 
@@ -114,25 +115,28 @@ func (s *AppService) overGame(hwnd uintptr) bool {
 // sendChatCommand types a line into the game's chat through the clipboard,
 // as the trade tools do, and puts the player's clipboard back afterwards.
 // A line naming the last whisperer is not sent while nobody has whispered.
-func (s *AppService) sendChatCommand(text string) {
-	if !overlay.IsGameWindow(overlay.ForegroundWindow()) {
-		return
-	}
+func (s *AppService) sendChatCommand(text string) bool {
 	if strings.Contains(text, overlay.LastWhisperer) {
 		last := s.whispers.Last()
 		if last == "" {
-			log.Printf("chat command %q: nobody has whispered yet", text)
-			return
+			return false
 		}
 		text = strings.ReplaceAll(text, overlay.LastWhisperer, last)
 	}
+	if runtime.GOOS == "darwin" {
+		return s.postMacChat(text)
+	}
+	if !overlay.IsGameWindow(overlay.ForegroundWindow()) {
+		return false
+	}
 	previous, hadText := s.app.Clipboard.Text()
 	if !s.app.Clipboard.SetText(text) {
-		return
+		return false
 	}
 	overlay.PasteChatLine()
 	time.Sleep(400 * time.Millisecond)
 	if now, ok := s.app.Clipboard.Text(); ok && now == text && hadText {
 		s.app.Clipboard.SetText(previous)
 	}
+	return true
 }
