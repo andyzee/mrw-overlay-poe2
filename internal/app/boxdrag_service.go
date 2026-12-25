@@ -192,6 +192,11 @@ func (s *AppService) keepBoxPlace(box string, hwnd uintptr) {
 	if !okWin || !okGame || client.Dx() <= 0 || client.Dy() <= 0 {
 		return
 	}
+	s.saveBoxPosition(box, r, client)
+	s.syncBoxes()
+}
+
+func (s *AppService) saveBoxPosition(box string, r, client image.Rectangle) {
 	fx := float64(r.Min.X-client.Min.X) / float64(client.Dx())
 	fy := float64(r.Min.Y-client.Min.Y) / float64(client.Dy())
 	next := s.GetOverlaySettings()
@@ -210,7 +215,6 @@ func (s *AppService) keepBoxPlace(box string, hwnd uintptr) {
 	if _, err := s.SaveOverlaySettings(next); err != nil {
 		log.Printf("%s box: save place: %v", box, err)
 	}
-	s.syncBoxes()
 }
 
 // gripRect is where box's grip goes for the box at r: just above its

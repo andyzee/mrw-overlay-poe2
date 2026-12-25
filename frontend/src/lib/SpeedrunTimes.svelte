@@ -9,11 +9,13 @@
   import type { SpeedrunActView, SpeedrunRunView, SpeedrunView } from '../../bindings/poe2filter/internal/app/models'
   import type { Best } from '../../bindings/poe2filter/internal/speedrun/models'
   import { t, locale } from './i18n.svelte'
+  import { isMac } from './platform'
+  import HudPosition from './HudPosition.svelte'
   import Toggle from './Toggle.svelte'
   import { say } from './campaign'
   import { KINDS, actTotal, liveClocks, runClock, runDelta, segments, splitMark, type Kind } from './speedrun'
 
-  let { overlayOn }: { overlayOn: boolean } = $props()
+  let { overlayOn, position, savePosition }: { overlayOn: boolean; position?: string; savePosition: (corner: string) => Promise<void> } = $props()
 
   let runs = $state<SpeedrunRunView[] | null>(null)
   let runsAt = $state(Date.now())
@@ -126,6 +128,9 @@
         <button class="primary" onclick={() => AppService.FinishSpeedrunBoxPlace(true)}>{t('tracker.placeSave')}</button>
         <button onclick={() => AppService.FinishSpeedrunBoxPlace(false)}>{t('tracker.placeCancel')}</button>
       {:else}
+        {#if isMac}
+          <HudPosition value={position} save={savePosition} />
+        {/if}
         <button onclick={place}>{t('tracker.place')}</button>
         <button onclick={() => AppService.ToggleSpeedrunExpanded()}>{status.expanded ? t('speedrun.collapse') : t('speedrun.expand')}</button>
         {#if placeError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}

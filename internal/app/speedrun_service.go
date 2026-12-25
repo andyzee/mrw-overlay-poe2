@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"log"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -156,7 +157,7 @@ func (s *AppService) speedrunLoop(ctx context.Context) {
 			continue
 		}
 		read := s.readSpeedrun()
-		_, now := overlay.GameClient()
+		now := speedrunGameRunning()
 		if read || now != running {
 			running = now
 			s.speedrunChanged()
@@ -234,7 +235,7 @@ func speedrunStats(b *speedrun.Book) (map[string]speedrun.Stats, map[string]bool
 func (s *AppService) GetSpeedrunStatus() SpeedrunView {
 	st := s.GetOverlaySettings()
 	v := SpeedrunView{On: st.Enabled && st.SpeedrunBox, Placing: s.speedrunPlacing.Load(), Expanded: st.SpeedrunExpanded, Hotkey: st.SpeedrunHotkey}
-	_, running := overlay.GameClient()
+	running := speedrunGameRunning()
 	now := time.Now()
 	v.At = now.UnixMilli()
 	s.speedrun.With(func(b *speedrun.Book) bool {
@@ -257,7 +258,7 @@ func (s *AppService) GetSpeedrunStatus() SpeedrunView {
 // on what the game's log added.
 func (s *AppService) GetSpeedrunRuns() []SpeedrunRunView {
 	s.readSpeedrun()
-	_, running := overlay.GameClient()
+	running := speedrunGameRunning()
 	now := time.Now()
 	var out []SpeedrunRunView
 	s.speedrun.With(func(b *speedrun.Book) bool {
@@ -344,6 +345,10 @@ func (s *AppService) speedrunShowing() bool {
 // syncSpeedrunBox shows the box over the game while it is the active
 // window, the box is on and a run plays, and hides it otherwise.
 func (s *AppService) syncSpeedrunBox() {
+	// The macOS HUD follows WindowServer geometry and app focus together.
+	if runtime.GOOS == "darwin" {
+		return
+	}
 	defer s.syncGrip("speedrun")
 	w := s.speedrunBoxWindow
 	if w == nil || s.speedrunPlacing.Load() || s.boxMoving("speedrun") {
@@ -375,6 +380,9 @@ func (s *AppService) speedrunBoxRect(client image.Rectangle) image.Rectangle {
 
 // PlaceSpeedrunBox starts placing the speedrun box over the game.
 func (s *AppService) PlaceSpeedrunBox() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("speedrun")
+	}
 	w := s.speedrunBoxWindow
 	if w == nil {
 		return PlaceNoGame
@@ -398,6 +406,10 @@ func (s *AppService) PlaceSpeedrunBox() string {
 // FinishSpeedrunBoxPlace ends placing; with save, the box keeps the place it
 // was dragged to, as a share of the game's client area.
 func (s *AppService) FinishSpeedrunBoxPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("speedrun", save)
+		return
+	}
 	w := s.speedrunBoxWindow
 	if w == nil || !s.speedrunPlacing.Load() {
 		return

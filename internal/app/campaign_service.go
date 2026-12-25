@@ -3,6 +3,7 @@ package app
 import (
 	"image"
 	"log"
+	"runtime"
 
 	"poe2filter/internal/campaign"
 	"poe2filter/internal/overlay"
@@ -91,6 +92,10 @@ func (s *AppService) campaignChanged() {
 // syncCampaignBox shows the box over the game while it is the active window,
 // the box is on and the player is in a campaign area, and hides it otherwise.
 func (s *AppService) syncCampaignBox() {
+	// The macOS HUD follows WindowServer geometry and app focus together.
+	if runtime.GOOS == "darwin" {
+		return
+	}
 	defer s.syncGrip("campaign")
 	w := s.campaignBoxWindow
 	if w == nil || s.campaignPlacing.Load() || s.boxMoving("campaign") {
@@ -126,6 +131,9 @@ func (s *AppService) campaignBoxRect(client image.Rectangle) image.Rectangle {
 
 // PlaceCampaignBox starts placing the campaign box over the game.
 func (s *AppService) PlaceCampaignBox() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("campaign")
+	}
 	w := s.campaignBoxWindow
 	if w == nil {
 		return PlaceNoGame
@@ -149,6 +157,10 @@ func (s *AppService) PlaceCampaignBox() string {
 // FinishCampaignBoxPlace ends placing; with save, the box keeps the place it
 // was dragged to, as a share of the game's client area.
 func (s *AppService) FinishCampaignBoxPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("campaign", save)
+		return
+	}
 	w := s.campaignBoxWindow
 	if w == nil || !s.campaignPlacing.Load() {
 		return

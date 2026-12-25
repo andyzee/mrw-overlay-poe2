@@ -530,8 +530,8 @@
     | 'expedition_undo_hotkey' | 'expedition_reset_hotkey' | 'tracker_hotkey' | 'speedrun_hotkey' | 'inventory_scan_hotkey' | 'stash_scan_hotkey' | 'build_hotkey'
   const overlayPages: Record<OverlayPage, { points: string[]; images: string[]; open: { label: string; run: () => unknown }[] }> = {
     priceCheck: {
-      points: isMac ? ['hk.macPriceCopy', 'ovp.price.5'] : ['ovp.price.1', 'ovp.price.2', 'ovp.price.3', 'ovp.price.4', 'ovp.price.5'],
-      images: isMac ? ['/hotkeys/price.jpg'] : ['/hotkeys/price.jpg', '/hotkeys/market.jpg', '/hotkeys/hide.jpg'],
+      points: isMac ? ['hk.macPriceCopy', 'ovp.price.3', 'ovp.price.4', 'ovp.price.5'] : ['ovp.price.1', 'ovp.price.2', 'ovp.price.3', 'ovp.price.4', 'ovp.price.5'],
+      images: ['/hotkeys/price.jpg', '/hotkeys/market.jpg', '/hotkeys/hide.jpg'],
       open: [
         { label: 'overlay.openMarket', run: () => AppService.ShowMarket() },
         { label: 'overlay.preview', run: () => AppService.PreviewOverlay() },
@@ -1438,10 +1438,10 @@
 
         <section class="actions">
           <button onclick={() => AppService.ShowSettings('')}>{t('header.settings')}</button>
-          <button title={(!isMac && overlaySettings?.craft_hotkey) || undefined} onclick={() => AppService.ShowCraft()}>{t('craft.open')}</button>
+          <button title={((!isMac || overlaySettings?.enabled) && overlaySettings?.craft_hotkey) || undefined} onclick={() => AppService.ShowCraft()}>{t('craft.open')}</button>
           <button onclick={() => AppService.ShowTracker()}>{t('tracker.title')}</button>
           {#if isMac || overlaySettings?.enabled}
-            <button onclick={() => AppService.ShowMarket()}>{t('panel.market')}{!isMac && overlaySettings?.market_hotkey ? ` · ${overlaySettings.market_hotkey}` : ''}</button>
+            <button onclick={() => AppService.ShowMarket()}>{t('panel.market')}{overlaySettings?.enabled && overlaySettings.market_hotkey ? ` · ${overlaySettings.market_hotkey}` : ''}</button>
           {/if}
         </section>
 
@@ -2009,10 +2009,9 @@
                         {@render hkRow('hotkey', 'hk.check', isMac ? 'hk.macPriceScope' : 'hk.checkHint')}
                         {#if isMac}
                           {@render hkRow('panel_hotkey', 'chat.panel', 'chat.panelHint')}
-                        {:else}
-                          {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
-                          {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
                         {/if}
+                        {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
+                        {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
                       {:else if section === 'craft'}
                         {@render hkRow('craft_hotkey', 'hk.craftKey', 'hk.craftKeyHint')}
                       {:else if section === 'build'}

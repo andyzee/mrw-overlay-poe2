@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 	"log"
+	"runtime"
 	"sync"
 	"time"
 
@@ -339,6 +340,9 @@ const (
 
 // PlaceEarnings starts placing the earnings overlay over the game.
 func (s *AppService) PlaceEarnings() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("earnings")
+	}
 	w := s.earningsWindow
 	if w == nil {
 		return PlaceNoGame
@@ -363,6 +367,10 @@ func (s *AppService) PlaceEarnings() string {
 // FinishEarningsPlace ends placing; with save, the overlay keeps the place
 // it was dragged to.
 func (s *AppService) FinishEarningsPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("earnings", save)
+		return
+	}
 	w := s.earningsWindow
 	if w == nil || !s.earningsPlacing.Load() {
 		return
@@ -401,6 +409,9 @@ func (s *AppService) earningsRectNow(client image.Rectangle) image.Rectangle {
 // syncEarningsOverlay shows the earnings over the game while it is the
 // active window and the overlay is switched on, and hides it otherwise.
 func (s *AppService) syncEarningsOverlay() {
+	if runtime.GOOS == "darwin" {
+		return
+	}
 	defer s.syncGrip("earnings")
 	w := s.earningsWindow
 	if w == nil || s.earningsPlacing.Load() || s.boxMoving("earnings") {

@@ -18,6 +18,8 @@
   import Toggle from './lib/Toggle.svelte'
   import { BOX_ONLY, FIGURES, doubtText, duration, fieldLabel, fieldValue, liveTimes, signedShort, type FarmData } from './lib/farm'
   import { noteMark, say } from './lib/campaign'
+  import { isMac } from './lib/platform'
+  import HudPosition from './lib/HudPosition.svelte'
   import SpeedrunTimes from './lib/SpeedrunTimes.svelte'
   import { fold } from './lib/wordMatch'
   import ConfirmDialog from './lib/ConfirmDialog.svelte'
@@ -63,6 +65,9 @@
     AppService.GetOverlaySettings().then((s) => (settings = s)).catch(() => {})
     AppService.GetCampaignGuide().then((g) => (guide = g)).catch(() => {})
     AppService.GetCampaignStatus().then((v) => (campaign = v)).catch(() => {})
+    const offPosition = Events.On('hud-position', () => {
+      AppService.GetOverlaySettings().then((s) => (settings = s)).catch(() => {})
+    })
     const offCampaign = Events.On('campaign-status', (event) => (campaign = event.data as CampaignStatusView))
     const off = Events.On('trade-history', (event) => accept(event.data as TradeHistoryView))
     const offExp = Events.On('expedition-history', (event) => (exp = event.data as ExpeditionHistoryView))
@@ -73,6 +78,7 @@
       off()
       offExp()
       offLoot()
+      offPosition()
       offCampaign()
       offLang()
     }
@@ -452,11 +458,11 @@
       {#if settings && !settings.enabled}
         <div class="card warn">
           <p>{t('campaign.needOverlay')}</p>
-          <button onclick={() => AppService.ShowSettings('')}>{t('header.settings')}</button>
+          <button onclick={() => AppService.ShowSettings(isMac ? 'priceCheck' : '')}>{t('header.settings')}</button>
         </div>
       {/if}
       {#if campaignView === 'times'}
-        <SpeedrunTimes overlayOn={!!settings?.enabled} />
+        <SpeedrunTimes overlayOn={!!settings?.enabled} position={settings?.speedrun_corner} savePosition={(corner) => saveSettings((s) => { s.speedrun_corner = corner })} />
       {:else}
         <div class="card overlay-row">
           <p class="muted small">{t('campaign.intro')}</p>
@@ -468,6 +474,9 @@
                 <button class="primary" onclick={() => AppService.FinishCampaignBoxPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishCampaignBoxPlace(false)}>{t('tracker.placeCancel')}</button>
               {:else}
+                {#if isMac}
+                  <HudPosition value={settings.campaign_corner} save={(corner) => saveSettings((s) => { s.campaign_corner = corner })} />
+                {/if}
                 <button onclick={placeCampaign}>{t('tracker.place')}</button>
                 {#if campaignPlaceError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
               {/if}
@@ -832,6 +841,9 @@
                 <button class="primary" onclick={() => AppService.FinishEarningsPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishEarningsPlace(false)}>{t('tracker.placeCancel')}</button>
               {:else}
+                {#if isMac}
+                  <HudPosition value={settings.earnings_corner} save={(corner) => saveSettings((s) => { s.earnings_corner = corner })} />
+                {/if}
                 <button onclick={place}>{t('tracker.place')}</button>
                 {#if placeError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
               {/if}

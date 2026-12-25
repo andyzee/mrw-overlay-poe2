@@ -366,8 +366,29 @@ keyboard that uses the top row for media controls, use **Fn+F9**. Open
 panel shortcut again to dismiss the current window. You can change this key
 in **Settings → Price check** even when price checking is off. The price card
 also opens the market with its selected filters or sends the item to Craft.
-For log-based tracking, select the game's actual log with **Choose game log…**
-in the status menu. Sound previews use macOS audio playback. Local secrets for
+
+With the overlay enabled, **Option+M** opens Market and **Option+K** opens
+Tracker. **Option+F** opens Craft with the hovered item when supported, or
+returns to the current draft. **Option+H** opens the filter's hide options
+for the hovered item. Item shortcuts use the same copy permission as price
+check. Change these shortcuts under **Price check**, **Craft** and **Tracker**.
+
+For the campaign guide and speedrun timer, MrW looks for **Cache/Logs/Client.txt**
+in the Steam installation at startup. **Choose game log…** in the status menu
+sets a different path and takes precedence over detection. Enable the overlay under
+**Settings → Price check**, then open **Tracker → Campaign**. Turn on the
+notes under **Guide** or the timer under **Times**. Notes appear in known
+campaign zones and the timer appears for a tracked run. Press **Option+T**
+to toggle act splits. Change this shortcut under **Settings → Campaign**.
+
+Enable sales tracking and the earnings overlay in **Tracker → Sales** for
+session and league totals. Live sales require a linked account. All three
+widgets let clicks through to the game and hide when you open a tool or
+switch apps. To move one, open Tracker over the game, select a position or
+use the placement button, drag the widget and save. Closing Tracker cancels
+an unfinished drag.
+
+Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask
 for access again after rebuilding the locally signed app.
 
