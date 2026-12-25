@@ -558,7 +558,7 @@
       open: [{ label: 'ov.openTracker', run: () => AppService.ShowTracker() }],
     },
     campaign: {
-      points: ['ovp.campaign.1', 'ovp.campaign.2', 'ovp.campaign.3'],
+      points: ['ovp.campaign.1', 'ovp.campaign.2', isMac ? 'hud.timerHint' : 'ovp.campaign.3'],
       images: ['/hotkeys/campaign-box.jpg', '/hotkeys/campaign.jpg'],
       open: [{ label: 'ov.openTracker', run: () => AppService.ShowTracker() }],
     },
@@ -2003,30 +2003,32 @@
                         </div>
                       </div>
                     </section>
-                    <section class="card">
-                      <h2>{t('hk.keys')}</h2>
-                      {#if section === 'priceCheck'}
-                        {@render hkRow('hotkey', 'hk.check', isMac ? 'hk.macPriceScope' : 'hk.checkHint')}
-                        {#if isMac}
-                          {@render hkRow('panel_hotkey', 'chat.panel', 'chat.panelHint')}
+                    {#if !isMac || section !== 'campaign'}
+                      <section class="card">
+                        <h2>{t('hk.keys')}</h2>
+                        {#if section === 'priceCheck'}
+                          {@render hkRow('hotkey', 'hk.check', isMac ? 'hk.macPriceScope' : 'hk.checkHint')}
+                          {#if isMac}
+                            {@render hkRow('panel_hotkey', 'chat.panel', 'chat.panelHint')}
+                          {:else}
+                            {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
+                            {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
+                          {/if}
+                        {:else if section === 'craft'}
+                          {@render hkRow('craft_hotkey', 'hk.craftKey', 'hk.craftKeyHint')}
+                        {:else if section === 'build'}
+                          {@render hkRow('build_hotkey', 'hk.buildKey', 'hk.buildKeyHint')}
+                        {:else if section === 'expedition'}
+                          {@render hkRow('expedition_hotkey', 'hk.read', 'hk.readHint')}
+                          {@render hkRow('expedition_undo_hotkey', 'hk.undo', 'expedition.undoHotkeyHint')}
+                          {@render hkRow('expedition_reset_hotkey', 'hk.reset', 'expedition.resetHotkeyHint')}
+                        {:else if section === 'tracker'}
+                          {@render hkRow('tracker_hotkey', 'hk.trackerKey', 'tracker.hotkeyHint')}
                         {:else}
-                          {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
-                          {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
+                          {@render hkRow('speedrun_hotkey', 'hk.speedrunKey', 'speedrun.hotkeyHint')}
                         {/if}
-                      {:else if section === 'craft'}
-                        {@render hkRow('craft_hotkey', 'hk.craftKey', 'hk.craftKeyHint')}
-                      {:else if section === 'build'}
-                        {@render hkRow('build_hotkey', 'hk.buildKey', 'hk.buildKeyHint')}
-                      {:else if section === 'expedition'}
-                        {@render hkRow('expedition_hotkey', 'hk.read', 'hk.readHint')}
-                        {@render hkRow('expedition_undo_hotkey', 'hk.undo', 'expedition.undoHotkeyHint')}
-                        {@render hkRow('expedition_reset_hotkey', 'hk.reset', 'expedition.resetHotkeyHint')}
-                      {:else if section === 'tracker'}
-                        {@render hkRow('tracker_hotkey', 'hk.trackerKey', 'tracker.hotkeyHint')}
-                      {:else}
-                        {@render hkRow('speedrun_hotkey', 'hk.speedrunKey', 'speedrun.hotkeyHint')}
-                      {/if}
-                    </section>
+                      </section>
+                    {/if}
                     {#if section === 'priceCheck'}
                       <section class="card">
                         <h2>{t('pstart.title')}</h2>

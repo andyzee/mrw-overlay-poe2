@@ -18,6 +18,8 @@
   import Toggle from './lib/Toggle.svelte'
   import { BOX_ONLY, FIGURES, doubtText, duration, fieldLabel, fieldValue, liveTimes, signedShort, type FarmData } from './lib/farm'
   import { noteMark, say } from './lib/campaign'
+  import { isMac } from './lib/platform'
+  import HudPosition from './lib/HudPosition.svelte'
   import SpeedrunTimes from './lib/SpeedrunTimes.svelte'
   import { fold } from './lib/wordMatch'
   import ConfirmDialog from './lib/ConfirmDialog.svelte'
@@ -452,18 +454,20 @@
       {#if settings && !settings.enabled}
         <div class="card warn">
           <p>{t('campaign.needOverlay')}</p>
-          <button onclick={() => AppService.ShowSettings('')}>{t('header.settings')}</button>
+          <button onclick={() => AppService.ShowSettings(isMac ? 'priceCheck' : '')}>{t('header.settings')}</button>
         </div>
       {/if}
       {#if campaignView === 'times'}
-        <SpeedrunTimes overlayOn={!!settings?.enabled} />
+        <SpeedrunTimes overlayOn={!!settings?.enabled} position={settings?.speedrun_corner} savePosition={(corner) => saveSettings((s) => { s.speedrun_corner = corner })} />
       {:else}
         <div class="card overlay-row">
           <p class="muted small">{t('campaign.intro')}</p>
           <Toggle checked={!!settings?.campaign_box} label={t('campaign.box')} hint={t('campaign.boxHint')} onchange={(v) => setCampaignBox(v)} />
           {#if settings?.campaign_box}
             <div class="place">
-              {#if campaign?.placing}
+              {#if isMac}
+                <HudPosition value={settings.campaign_corner} save={(corner) => saveSettings((s) => { s.campaign_corner = corner })} />
+              {:else if campaign?.placing}
                 <span class="muted small">{t('tracker.placeHint')}</span>
                 <button class="primary" onclick={() => AppService.FinishCampaignBoxPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishCampaignBoxPlace(false)}>{t('tracker.placeCancel')}</button>

@@ -326,11 +326,7 @@ func (s *AppService) ServiceStartup(ctx context.Context, _ application.ServiceOp
 			s.campaignAreaEntered(a)
 		})
 		if runtime.GOOS == "darwin" {
-			go s.watchMacGameShortcuts(ctx)
-			if path, err := os.ReadFile(filepath.Join(s.meta.DataDir, "game-log-path")); err == nil && filepath.IsAbs(string(path)) {
-				s.gameLog.Store(string(path))
-				s.whispers.Follow(string(path))
-			}
+			s.startMacGameTools(ctx)
 		}
 		go s.tradeHistoryLoop()
 		go s.restoreLiveSearches(ctx)
@@ -931,6 +927,8 @@ func (s *AppService) chooseGameLog() error {
 	}
 	s.gameLog.Store(path)
 	s.whispers.Follow(path)
+	area, _ := overlay.CurrentArea(path)
+	s.campaignAreaEntered(area)
 	return nil
 }
 

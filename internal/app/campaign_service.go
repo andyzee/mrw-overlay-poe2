@@ -3,6 +3,7 @@ package app
 import (
 	"image"
 	"log"
+	"runtime"
 
 	"poe2filter/internal/campaign"
 	"poe2filter/internal/overlay"
@@ -91,6 +92,10 @@ func (s *AppService) campaignChanged() {
 // syncCampaignBox shows the box over the game while it is the active window,
 // the box is on and the player is in a campaign area, and hides it otherwise.
 func (s *AppService) syncCampaignBox() {
+	// The macOS HUD follows WindowServer geometry and app focus together.
+	if runtime.GOOS == "darwin" {
+		return
+	}
 	defer s.syncGrip("campaign")
 	w := s.campaignBoxWindow
 	if w == nil || s.campaignPlacing.Load() || s.boxMoving("campaign") {

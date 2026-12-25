@@ -7,10 +7,18 @@ package app
 #import <Carbon/Carbon.h>
 #import <objc/runtime.h>
 
+static NSString *const gameBundleID = @"com.GGG.PathOfExile2";
+
+static bool gameRunning(void) {
+    @autoreleasepool {
+        return [NSRunningApplication runningApplicationsWithBundleIdentifier:gameBundleID].count > 0;
+    }
+}
+
 static pid_t frontGamePID(void) {
 	@autoreleasepool {
 		NSRunningApplication *app = [[NSWorkspace sharedWorkspace] frontmostApplication];
-		return [app.bundleIdentifier isEqualToString:@"com.GGG.PathOfExile2"] ? app.processIdentifier : 0;
+		return [app.bundleIdentifier isEqualToString:gameBundleID] ? app.processIdentifier : 0;
 	}
 }
 
@@ -90,6 +98,9 @@ import (
 	"poe2filter/internal/i18n"
 	"poe2filter/internal/overlay"
 )
+
+func macFrontGamePID() int      { return int(C.frontGamePID()) }
+func speedrunGameRunning() bool { return bool(C.gameRunning()) }
 
 func macPointerScreen(app *application.App) *application.Screen {
 	if app == nil {
