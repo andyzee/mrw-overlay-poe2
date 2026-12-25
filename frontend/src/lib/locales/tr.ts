@@ -897,6 +897,8 @@ export const tr: Record<string, string> = {
   'mk.notOnBaseHint': 'Bu tabanda normalde çıkmaz',
   'mk.uniqueOnly': 'Bu tabanın rare ve magic eşyaları bu affix\'i normalde almıyor; bir unique\'te olabilir.',
   'mk.uniqueOnlyHint': 'Bu tabanda normalde çıkmaz; unique\'te olabilir',
+  'aff.count': 'Bonuslar, {0} etiketli affix taşıyan kuşanılmış eşya sayısına göre:',
+  'aff.equipped': 'Silah, zırh, belt ve takılar sayılır, her eşya bir kez. Jewel, flask ve charm sayılmaz.',
   'live.status.idle': 'Boşta',
   'live.status.connecting': 'Bağlanıyor…',
   'live.status.live': 'Canlı',

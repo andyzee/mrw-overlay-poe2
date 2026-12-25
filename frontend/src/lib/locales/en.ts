@@ -924,6 +924,8 @@ export const en: Record<string, string> = {
   'mk.notOnBaseHint': 'Does not normally roll on this base',
   'mk.uniqueOnly': 'Rare and magic items of this base do not normally roll this modifier; a unique may have it.',
   'mk.uniqueOnlyHint': 'Does not normally roll on this base; a unique may have it',
+  'aff.count': 'Bonuses by the number of equipped items that have a modifier with the {0} tag:',
+  'aff.equipped': 'Weapons, armour, belts and jewellery count, each item once. Jewels, flasks and charms do not.',
   'live.status.idle': 'Idle',
   'live.status.connecting': 'Connecting…',
   'live.status.live': 'Live',

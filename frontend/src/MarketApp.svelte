@@ -13,6 +13,9 @@
   import SearchSelect from './lib/SearchSelect.svelte'
   import { wordMatcher } from './lib/wordMatch'
   import { statKind, withKind } from './lib/statKind'
+  import AffinityTip from './lib/AffinityTip.svelte'
+  import { affinityHits, mayHaveAffinity } from './lib/affinity'
+  import { affinityOf, affinityTip, allAffinities } from './lib/affinityHover.svelte'
   import { marketItemFromDraft, editMarketIdentity, rollNote } from './lib/marketIdentity'
   import { searchParts, savedDetail, type QueryNames } from './lib/searchName'
   import { buildMarketRegex } from './lib/marketRegex'
@@ -188,6 +191,19 @@
     if (rollable.size) hits.sort((a, b) => rollRank(b.id) - rollRank(a.id))
     return hits.slice(0, 80)
   })
+  // Affinity modifiers are found by what they do too ("stun threshold"): their
+  // names say nothing. They come after the stats that are worded that way, or
+  // first when it is a Diamond that is searched.
+  const affinitySuggestions = $derived.by(() => {
+    if (statQuery.trim().length < 2) return []
+    const category = filters[stateKey('type_filters', 'category')]?.option
+    if (!mayHaveAffinity(item?.baseType, category)) return []
+    return affinityHits(wordMatcher(statQuery), allAffinities()).flatMap(({ affinity, lines }) => {
+      const stat = statById.get(affinity.stat)
+      return stat ? [{ stat, affinity, lines }] : []
+    })
+  })
+  const affinitiesFirst = $derived(item?.baseType === 'Diamond')
   const statGroupTypes = [
     ['and', 'And'], ['not', 'Not'], ['if', 'If'], ['count', 'Count'],
     ['weight', 'Weighted Sum'], ['weight2', 'Weighted Sum v2'], ['skill', 'Mercenary Skill Group'],
@@ -947,6 +963,12 @@
   function finiteOrUndefined(value: number | null | undefined) { return typeof value === 'number' && Number.isFinite(value) ? value : undefined }
 </script>
 
+{#snippet affinityRows(groupKey: number)}
+  {#each affinitySuggestions as { stat, affinity, lines } (stat.id)}
+    <button use:affinityTip={{ stat: stat.id }} onclick={() => addStat(stat, groupKey)}><small>{affinity.tag}</small><span>{stat.text}{#each lines as line (line)}<i class="affinity-line"><b>{line + 1}</b> {affinity.bonuses?.[line]}</i>{/each}</span></button>
+  {/each}
+{/snippet}
+
 {#snippet savedRow(saved: SavedSearch)}
   <div class="saved-row" class:dragging={draggedSearch === saved.id} role="listitem" draggable={renamingSearch !== saved.id} ondragstart={(event) => { draggedSearch = saved.id; event.dataTransfer?.setData('text/plain', saved.id) }} ondragend={() => { draggedSearch = ''; dropTarget = null }}>
     {#if renamingSearch === saved.id}
@@ -1112,7 +1134,7 @@
                   {#if choice}
                     {@const kind = statKind(choice.mod.statId)}
                     <div class="stat-choice {kind}" class:off={!choice.selected} class:cannot={choiceMark(choice) === 'never'}>
-                      <label><input type="checkbox" bind:checked={choice.selected} onchange={markDirty} /><i></i><span>{statLabel(choice.mod)}{#if kind}<small class="stat-kind">{kind}</small>{/if}</span></label>
+                      <label use:affinityTip={{ stat: choice.mod.statId, beside: '.stat-choice' }}><input type="checkbox" bind:checked={choice.selected} onchange={markDirty} /><i></i><span>{statLabel(choice.mod)}{#if affinityOf(choice.mod.statId)}<small class="stat-kind">{affinityOf(choice.mod.statId)?.tag}</small>{/if}{#if kind}<small class="stat-kind">{kind}</small>{/if}</span></label>
                       {#if statGroup.type === 'weight' || statGroup.type === 'weight2'}
                         <span></span>
                         <span class="weight"><input type="number" value={statGroup.weights[choiceKey] ?? 1} oninput={(event) => setWeight(statGroup.key, choiceKey, event.currentTarget.value)} placeholder="weight" /></span>
@@ -1147,9 +1169,11 @@
                 {/each}
                 <div class="stat-add">
                   <input value={statTargetGroup === statGroup.key ? statQuery : ''} onfocus={() => focusStatGroup(statGroup.key)} onblur={() => (showStatSuggestions = false)} onkeydown={(event) => { if (event.key === 'Escape') showStatSuggestions = false }} oninput={(event) => { focusStatGroup(statGroup.key); statQuery = event.currentTarget.value }} placeholder={t('mk.addStat')} aria-label={`${t('mk.filterN', statGroups.indexOf(statGroup) + 1)}: ${t('mk.addStat')}`} spellcheck="false" />
-                  {#if statTargetGroup === statGroup.key && showStatSuggestions && statSuggestions.length}
+                  {#if statTargetGroup === statGroup.key && showStatSuggestions && (statSuggestions.length || affinitySuggestions.length)}
                     <div class="stat-suggestions" role="presentation" onmousedown={(event) => event.preventDefault()}>
-                      {#each statSuggestions as stat}<button class={statKind(stat.id)} class:unlikely={rollMark(stat.id) === 'never'} title={rollMark(stat.id) === 'never' ? t('mk.notOnBaseHint') : rollMark(stat.id) === 'unique' ? t('mk.uniqueOnlyHint') : undefined} onclick={() => addStat(stat, statGroup.key)}><small>{stat.type}</small><span>{stat.text}</span></button>{/each}
+                      {#if affinitiesFirst}{@render affinityRows(statGroup.key)}{/if}
+                      {#each statSuggestions as stat}<button class={statKind(stat.id)} class:unlikely={rollMark(stat.id) === 'never'} title={rollMark(stat.id) === 'never' ? t('mk.notOnBaseHint') : rollMark(stat.id) === 'unique' ? t('mk.uniqueOnlyHint') : undefined} use:affinityTip={{ stat: stat.id }} onclick={() => addStat(stat, statGroup.key)}><small>{stat.type}</small><span>{stat.text}</span></button>{/each}
+                      {#if !affinitiesFirst}{@render affinityRows(statGroup.key)}{/if}
                     </div>
                   {/if}
                 </div>
@@ -1193,6 +1217,7 @@
     {/if}
   </div>
 </main>
+<AffinityTip />
 
 <style>
   .search-actions{display:flex;gap:5px;position:sticky;bottom:0;margin-top:7px;z-index:25}
@@ -1215,6 +1240,7 @@
      a stat of its own when fractured, desecrated, crafted… */
   .stat-kind{display:inline-block;margin-left:5px;padding:0 4px;border:1px solid currentColor;border-radius:2px;color:var(--ui-muted,#8b9080);font-size:9px;line-height:1.35;vertical-align:baseline;white-space:nowrap}
   .fractured .stat-kind,.stat-suggestions .fractured small{color:#c9aa71}.desecrated .stat-kind,.stat-suggestions .desecrated small{color:#7fc48f}.crafted .stat-kind,.stat-suggestions .crafted small{color:#c6d2f2}.implicit .stat-kind,.stat-suggestions .implicit small{color:#7f95cf}
+  .affinity-line{display:block;margin-top:1px;color:var(--ui-muted,#8b9080);font-style:normal;font-size:9.5px}.affinity-line b{color:var(--gold-bright);font-weight:600}
   .stat-suggestions button.unlikely{opacity:.45}.stat-suggestions button.unlikely:hover{opacity:.8}
   /* Collapsible section heads with the number of filters set in them. */
   .filter-group.closed{margin-bottom:4px}.filter-group.closed h2{margin:0}

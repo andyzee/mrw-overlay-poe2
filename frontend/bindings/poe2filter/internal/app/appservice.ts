@@ -13,6 +13,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as affinity$0 from "../affinity/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as appupdate$0 from "../appupdate/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -79,6 +82,15 @@ export function AddExotic(entry: filter$0.ExoticEntry): $CancellablePromise<$mod
  */
 export function AddSound(): $CancellablePromise<string> {
     return $Call.ByID(2101217483);
+}
+
+/**
+ * Affinities lists the Affinity modifiers of Pale Sovereign's Demand with
+ * their bonuses, for the windows to explain and search them. Nothing goes
+ * online: the table is the app's own.
+ */
+export function Affinities(): $CancellablePromise<affinity$0.Affinity[] | null> {
+    return $Call.ByID(1600283957);
 }
 
 /**

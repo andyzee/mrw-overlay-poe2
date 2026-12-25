@@ -884,6 +884,8 @@ export const zh: Record<string, string> = {
   'mk.notOnBaseHint': '此基底通常不會出現',
   'mk.uniqueOnly': '此基底的 rare 與 magic 物品通常不會出現此詞綴；unique 可能會有。',
   'mk.uniqueOnlyHint': '此基底通常不會出現；unique 可能會有',
+  'aff.count': '依已裝備且帶有 {0} 標籤詞綴的物品數量給予以下加成：',
+  'aff.equipped': '武器、護甲、腰帶與飾品會計入，每件只計一次。珠寶、藥劑與護符不計入。',
   'live.status.idle': '閒置',
   'live.status.connecting': '連線中…',
   'live.status.live': '即時',

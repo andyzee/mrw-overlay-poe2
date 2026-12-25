@@ -7,6 +7,7 @@
   import { uniqueListings } from './listingDedup'
   import { currencyLabel, listedAgo, PAGE_SIZE, propertySortKey, statSortKey, type SortOption, type SortState } from './overlayQuery'
   import BuildImpact from './BuildImpact.svelte'
+  import { affinityOf, affinityTip } from './affinityHover.svelte'
 
   let { result = null, loading = false, error = '', expanded = false, sort = null, sortOptions = [], onsort, onfilter, searched = [] }: {
     result?: Evaluation | null; loading?: boolean; error?: string; expanded?: boolean
@@ -262,9 +263,9 @@
                 <!-- A fractured affix reads "P1-F", in the game's fractured gold. -->
                 <small class="tier" class:prefix={group.tier.startsWith('P')} class:suffix={group.tier.startsWith('S')} class:fractured={group.type === 'fractured'} title={group.type === 'fractured' ? `Fractured${group.name ? ` · ${group.name}` : ''}` : group.name || undefined}>{i === 0 ? (group.tier ? group.tier + (group.type === 'fractured' ? '-F' : '') : group.name ? '•' : '') : ''}</small>
               {/if}
-              <p class:searched={!!line.mod.statId && searchedSet.has(line.mod.statId)} title={line.mod.parts?.length ? t('ov.summedAffix', line.mod.description) : undefined}>
+              <p class:searched={!!line.mod.statId && searchedSet.has(line.mod.statId)} use:affinityTip={{ stat: line.mod.statId }} title={line.mod.parts?.length ? t('ov.summedAffix', line.mod.description) : undefined}>
                 {#if key}
-                  <button type="button" class="mod-sort" class:on={sort?.key === key} title={t('ov.sortByAffix')} onclick={() => onsort?.(key, line.mod.description)}>{@render affixText(line)} <i>{arrow(key) || '⇅'}</i></button>
+                  <button type="button" class="mod-sort" class:on={sort?.key === key} title={affinityOf(line.mod.statId) ? undefined : t('ov.sortByAffix')} onclick={() => onsort?.(key, line.mod.description)}>{@render affixText(line)} <i>{arrow(key) || '⇅'}</i></button>
                 {:else}
                   {@render affixText(line)}
                 {/if}
