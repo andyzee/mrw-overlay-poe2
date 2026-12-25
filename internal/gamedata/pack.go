@@ -1,9 +1,10 @@
 // Package gamedata loads game data that can change without a new version of
 // the app: the craft window's modifier tables and rules, the campaign guide,
 // the Runeshape recipe table (Expedition), the game-language tables, the
-// anoint table and the carriers' services. They come as one zip from a release of the data repository;
-// the files built into the app stay as the fallback whenever no pack is
-// there, a pack is broken or it is older than the app's own data.
+// anoint table, the Affinity table and the carriers' services. They come as
+// one zip from a release of the data repository; the files built into the app
+// stay as the fallback whenever no pack is there, a pack is broken or it is
+// older than the app's own data.
 //
 // A pack holds only data (JSON), never code: what the craft engine does with
 // a modifier, an omen or a currency stays in the app.
@@ -25,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"poe2filter/internal/affinity"
 	"poe2filter/internal/anoint"
 	"poe2filter/internal/campaign"
 	"poe2filter/internal/publiccarry"
@@ -48,7 +50,9 @@ const (
 	// Among the craft files, though the craft window has no use for it: apps
 	// before it refuse a pack that holds a file of a kind they do not know,
 	// but take any JSON there.
-	carryFile = craftDir + "carry-services.json"
+	carryFile       = craftDir + "carry-services.json"
+	affinityFile    = craftDir + "affinities.json"
+	craftAnointFile = craftDir + "anoints.json" // used over anointFile
 )
 
 // craftCore are the craft files a pack with craft data must hold; the
@@ -79,6 +83,7 @@ type Pack struct {
 	guide      *campaign.Guide // nil without a campaign guide
 	anoints    *anoint.Table   // nil without an anoint table
 	carries    *publiccarry.Services
+	affinities *affinity.Table
 }
 
 // Expedition is the pack's Runeshape table, or nil.
@@ -109,6 +114,9 @@ func (p *Pack) Anoints() *anoint.Table { return p.anoints }
 
 // CarryServices is the pack's list of carriers' services, or nil.
 func (p *Pack) CarryServices() *publiccarry.Services { return p.carries }
+
+// Affinities is the pack's Affinity table, or nil.
+func (p *Pack) Affinities() *affinity.Table { return p.affinities }
 
 // CraftFile returns a file of the craft tables by its name in craft/data.
 func (p *Pack) CraftFile(name string) ([]byte, bool) {
@@ -214,7 +222,11 @@ func Parse(raw []byte, appVersion string) (*Pack, error) {
 		}
 		p.guide = g
 	}
-	if raw, ok := files[anointFile]; ok {
+	for _, name := range []string{anointFile, craftAnointFile} {
+		raw, ok := files[name]
+		if !ok {
+			continue
+		}
 		t, err := anoint.Parse(raw)
 		if err != nil {
 			return nil, fmt.Errorf("anoint: %w", err)
@@ -227,6 +239,13 @@ func Parse(raw []byte, appVersion string) (*Pack, error) {
 			return nil, fmt.Errorf("carry services: %w", err)
 		}
 		p.carries = t
+	}
+	if raw, ok := files[affinityFile]; ok {
+		t, err := affinity.Parse(raw)
+		if err != nil {
+			return nil, fmt.Errorf("affinities: %w", err)
+		}
+		p.affinities = t
 	}
 	if raw, ok := files[expeditionFile]; ok {
 		var t struct {

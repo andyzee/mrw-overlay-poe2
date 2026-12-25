@@ -3,6 +3,7 @@
   import type { Item, ItemMod } from '../../bindings/poe2filter/internal/overlay/models'
   import { isGem, rarityOptions, type ItemToggles, type ModChoice, type PropertyFilter } from './overlayQuery'
   import { t } from './i18n.svelte'
+  import { affinityOf, affinityTip } from './affinityHover.svelte'
 
   type MetaFilter = { enabled: boolean; min?: number; max?: number }
   type MetaFilterID = 'itemLevel' | 'quality' | 'requiredLevel'
@@ -189,7 +190,7 @@
              of it has the line, while the base is searched (crossed out, other bases may lack it). -->
         {@const fromBase = !choice.mod.statId && (choice.mod.type === 'skill' || choice.mod.type === 'implicit') && (toggles?.base ?? true)}
         <div class="mod-row" class:off={choice.mod.statId && !choice.selected} class:unmatched={!choice.mod.statId && !fromBase} class:from-base={fromBase} class:fractured={choice.mod.type === 'fractured'} class:crafted={choice.mod.type === 'crafted'} class:desecrated={choice.mod.type === 'desecrated'} class:pseudo={choice.mod.type === 'pseudo'}>
-          <label class="mod-check" title={choice.mod.statId ? badgeTitle(choice) : `${badgeTitle(choice)} · ${t(fromBase ? (choice.mod.type === 'skill' ? 'ov.skillFromBase' : 'ov.implicitFromBase') : 'ov.noStat')}`}>
+          <label class="mod-check" use:affinityTip={{ stat: choice.mod.statId }} title={affinityOf(choice.mod.statId) ? undefined : choice.mod.statId ? badgeTitle(choice) : `${badgeTitle(choice)} · ${t(fromBase ? (choice.mod.type === 'skill' ? 'ov.skillFromBase' : 'ov.implicitFromBase') : 'ov.noStat')}`}>
             {#if fromBase}
               <!-- always in the results: every listing of the base has it (no filter of its own) -->
               <input type="checkbox" checked disabled />
