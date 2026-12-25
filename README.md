@@ -388,11 +388,23 @@ switch apps. To move one, open Tracker over the game, select a position or
 use the placement button, drag the widget and save. Closing Tracker cancels
 an unfinished drag.
 
+Enable **Settings → Game commands** to send chat lines while PoE 2 is in
+front. The defaults are **F5** for `/hideout`, **F6** for `/dnd`, **F7** to
+invite the last whisperer and **F8** to reply. Check the configured text
+before using a key. On media keyboards, hold **Fn** as needed.
+
+**Settings → Updates** controls automatic filter reload. After a successful
+write, MrW sends `/reloaditemfilter` once the next loading screen ends with
+the game in front. This works independently of chat shortcuts. Both use
+Accessibility and temporarily use the clipboard. Reload and `{last}` also
+require the game log. Check the status in Settings and select **Choose game
+log…** from the menu bar if needed.
+
 Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask
 for access again after rebuilding the locally signed app.
 
-Other in-game shortcuts, screen/OCR scanning, automatic in-game filter reload, the bundled Windows
+Other in-game shortcuts, screen/OCR scanning, the bundled Windows
 Path of Building runtime and Windows Store/GitHub executable updates are unavailable. Some
 shared settings pages still show controls for Windows integrations.
 

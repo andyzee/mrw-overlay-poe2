@@ -183,6 +183,7 @@
   }
 
   async function refresh() {
+    if (isMac) meta = await AppService.GetMeta()
     if (win === 'settings') void refreshStartup()
     st = await AppService.GetState()
     leagues = (await AppService.Leagues()) ?? leagues
@@ -1107,6 +1108,13 @@
   const scanPct = $derived(st && st.scan.keys ? Math.min(1, st.scan.scanned / st.scan.keys) : 0)
 </script>
 
+{#snippet macInputStatus(showLog: boolean)}
+  {#if isMac && meta}
+    <p class="desc hint" role="status">{t(meta.macInputReady ? 'hk.macReady' : 'hk.macAccess')}</p>
+    {#if showLog && !meta.macLogReady}<p class="desc hint">{t('hk.macLog')}</p>{/if}
+  {/if}
+{/snippet}
+
 {#snippet thresholdCard(c: Config)}
   <section class="card">
     <div class="card-title">
@@ -1329,7 +1337,7 @@
             {:else if !cfg.auto_update_enabled}
               <span>{t('meta.autoOff')}</span>
             {/if}
-            <span class="reload">{t(!isMac && cfg.reload_in_game ? 'meta.reloadAuto' : 'meta.reload')}</span>
+            <span class="reload">{t(cfg.reload_in_game && (!isMac || (meta?.macInputReady && meta.macLogReady)) ? 'meta.reloadAuto' : 'meta.reload')}</span>
           </div>
           {#if actionError}<p class="error">{actionError}</p>{/if}
         </section>
@@ -1432,7 +1440,7 @@
         {#if overlaySettings && !overlaySettings.enabled && !overlaySettings.off_notice_hidden && !isMac}
           {@render offCard('overlayOff', t('overlayOff.body', keyName(overlaySettings.hotkey, ''), keyName(overlaySettings.market_hotkey, ''), keyName(overlaySettings.hide_hotkey, '')), { enabled: true }, { off_notice_hidden: true })}
         {/if}
-        {#if overlaySettings && !overlaySettings.chat_enabled && !overlaySettings.chat_notice_hidden && !isMac}
+        {#if overlaySettings && !overlaySettings.chat_enabled && !overlaySettings.chat_notice_hidden}
           {@render offCard('chatOff', t('chatOff.body', chatSample(overlaySettings)), { chat_enabled: true }, { chat_notice_hidden: true })}
         {/if}
 
@@ -1982,6 +1990,7 @@
                         </span>
                       </div>
                       {#if !isMac || section === 'priceCheck'}
+                        {#if isMac}{@render macInputStatus(false)}{/if}
                         <Toggle bind:checked={overlaySettings.enabled} label={t('overlay.enable')} hint={t(isMac ? 'hk.macPriceScope' : 'overlay.enableHint')} onchange={queueOverlaySave} />
                       {/if}
                     </section>
@@ -2181,7 +2190,8 @@
                       />
                     {/if}
                     <Toggle bind:checked={cfg.notify_enabled} label={t('auto.notify')} onchange={() => queueSave(false)} />
-                    {#if !isMac}<Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />{/if}
+                    <Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />
+                    {#if cfg.reload_in_game}{@render macInputStatus(true)}{/if}
                   </section>
 
                   {#if appUpdate?.status !== 'disabled'}
@@ -2273,6 +2283,7 @@
                       <p class="desc">{t('chat.desc')}</p>
                       <Toggle bind:checked={overlaySettings.chat_enabled} label={t('chat.enable')} hint={t('chat.enableHint')} onchange={queueOverlaySave} />
                       <p class="desc hint">{t('chat.hint')}</p>
+                      {@render macInputStatus(true)}
                       <label class="field stack"><span>{t('chat.panel')}</span><HotkeyInput label={t('chat.panel')} bind:value={overlaySettings.panel_hotkey} onchange={queueOverlaySave} /></label>
                       <p class="desc hint">{t('chat.panelHint')}</p>
                       {#if overlayError}<p class="error">{overlayError}</p>{/if}
