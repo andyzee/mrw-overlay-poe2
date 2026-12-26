@@ -20,3 +20,5 @@ func WindowVisible(uintptr) bool                 { return false }
 func ShowOver(uintptr, image.Rectangle)          {}
 func MoveTo(uintptr, image.Rectangle)            {}
 func KeepSeeThrough(uintptr) bool                { return false }
+func KeepBehind(uintptr, uint32, uintptr, bool)  {}
+func Placed(uintptr)                             {}
