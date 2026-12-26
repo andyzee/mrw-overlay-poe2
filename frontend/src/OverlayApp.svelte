@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { Events } from '@wailsio/runtime'
   import { AppService } from '../bindings/poe2filter/internal/app'
   import type { Catalog, CurrencyQuote, Item, ItemEntry, Snapshot } from '../bindings/poe2filter/internal/overlay/models'
@@ -22,6 +22,7 @@
   import { needsUniqueSelection, onlyUnique, uniquesOnBase } from './lib/unidentifiedUnique'
   import { aboveNormalQuality, applyPreset, isCraftBase, presetsFor, startFor, searchesBase, searchesRequirement, type PricePreset } from './lib/pricePreset'
   import { itemFeed } from './lib/itemFeed'
+  import { move, step, stopsIn, use, type Direction, type PadPress } from './lib/padNav'
   import { keyName } from './lib/hotkey'
   import { searchedStats, allOn, modifiableFilters, buildRequest, categoryFor, choicesFor, isGem, pickVersion, propertyFiltersFor, resetChoiceRanges, resetPropertyRanges, searchesFractured, withPlain, type ItemToggles, type ModChoice, type PropertyFilter } from './lib/overlayQuery'
 
@@ -119,11 +120,15 @@
   // Fit the window to the worth card. Page pixels: the window's own scale
   // multiplies them on the Go side.
   let compactEl = $state<HTMLElement | null>(null)
+  // Asked for with the controller, the window shows its buttons in a line
+  // under the page.
+  let padMode = $state(false)
+  const padBar = $derived(padMode ? 27 : 0)
   $effect(() => {
     const el = compactEl
     if (!el) return
     // offsetHeight stays in page pixels when the page zooms itself (uiZoom).
-    const fit = () => AppService.FitOverlay(el.offsetHeight + 37 + 22).catch(() => {})
+    const fit = () => AppService.FitOverlay(el.offsetHeight + 37 + 22 + padBar).catch(() => {})
     const observer = new ResizeObserver(fit)
     observer.observe(el)
     return () => observer.disconnect()
@@ -143,14 +148,72 @@
       const last = rows.length > shownListings ? rows[shownListings - 1] : null
       const content = last ? last.offsetTop + last.offsetHeight : el.offsetHeight
       // Header 37, body padding 2×8, shell border 2.
-      AppService.FitOverlay(Math.ceil(content) + 37 + 16 + 2).catch(() => {})
+      AppService.FitOverlay(Math.ceil(content) + 37 + 16 + 2 + padBar).catch(() => {})
     }
     const observer = new ResizeObserver(fit)
     observer.observe(el)
     return () => observer.disconnect()
   })
 
+  // padAt is the stop the controller is on (padNav), lit through its row's
+  // data-pad attribute.
+  let padAt: HTMLElement | null = null
+  let bodyEl = $state<HTMLElement | null>(null)
+
+  function lightStop(el: HTMLElement | null, row: HTMLElement | null) {
+    pageEl?.querySelectorAll('[data-pad]').forEach((lit) => lit.removeAttribute('data-pad'))
+    padAt = el
+    row?.setAttribute('data-pad', '')
+    row?.scrollIntoView({ block: 'nearest' })
+  }
+
+  // A new item starts on its first modifier, else on the first choice there is.
+  async function startPad() {
+    lightStop(null, null)
+    if (!padMode) return
+    await tick()
+    if (!pageEl) return
+    const stops = stopsIn(pageEl)
+    const first = stops.find((stop) => stop.row.matches('.mod-row')) ?? stops[0]
+    if (first) lightStop(first.el, first.row)
+  }
+
+  function onPad({ button, repeat }: PadPress) {
+    if (!pageEl) return
+    if (button === 'x') {
+      if (item && !exchangeId && mode !== 'hide' && !needsUniqueSelection(item)) evaluate(true)
+      return
+    }
+    if (button === 'lb' || button === 'rb') {
+      if (!item || exchangeId || needsUniqueSelection(item)) return
+      const at = broad ? presets.length : presets.indexOf(preset)
+      const next = at + (button === 'rb' ? 1 : -1)
+      if (next === presets.length) chooseBroad()
+      else if (presets[next]) choosePreset(presets[next])
+      return
+    }
+    if (button === 'lt' || button === 'rt') {
+      bodyEl?.scrollBy({ top: button === 'rt' ? 140 : -140 })
+      return
+    }
+    const stops = stopsIn(pageEl)
+    const from = stops.findIndex((stop) => stop.el === padAt)
+    if (button === 'a') {
+      if (from >= 0) use(stops[from])
+      return
+    }
+    if (!['up', 'down', 'left', 'right'].includes(button)) return
+    if (from >= 0 && stops[from].number && (button === 'left' || button === 'right')) {
+      step(stops[from], button === 'right', repeat)
+      return
+    }
+    const to = stops[move(stops, from, button as Direction)]
+    if (to) lightStop(to.el, to.row)
+  }
+
   function accept(snap: Snapshot) {
+    padMode = !!snap.pad
+    startPad()
     error = snap.error ?? ''
     result = null
     quote = null
@@ -254,6 +317,7 @@
     })
     const off = Events.On('overlay-item', (event) => items.sent(event.data as Snapshot))
     const offStart = Events.On('price-start', (event) => (priceStart = (event.data as typeof priceStart) ?? {}))
+    const offPad = Events.On('pad', (event) => onPad(event.data as PadPress))
     const offLang = followAppLanguage()
     followBuildStatus()
     AppService.GetOverlaySettings().then((s) => { hotkey = keyName(s?.hotkey, hotkey) }).catch(() => {})
@@ -266,6 +330,7 @@
     return () => {
       off()
       offStart()
+      offPad()
       offLang()
       offCatalog()
       window.removeEventListener('open-trade', openTrade)
@@ -438,7 +503,7 @@
   </header>
 
   {#if item}
-    <div class="body">
+    <div class="body" bind:this={bodyEl}>
       <div class="page" bind:this={pageEl}>
       {#if mode === 'hide'}
         <div bind:this={compactEl}>
@@ -546,6 +611,20 @@
       <p>{error || t('ov.hoverHint', hotkey)}</p>
     </div>
   {/if}
+  {#if padMode}
+    <footer class="pad-bar">
+      {#if item && !exchangeId}
+        <span><b>A</b>{t('pad.pick')}</span>
+        {#if !needsUniqueSelection(item)}
+          <span><b>◀▶</b>min</span>
+          <span><b>LB</b><b>RB</b>{t('pad.preset')}</span>
+          <span><b>X</b>{t('ov.search')}</span>
+          <span><b>LT</b><b>RT</b>{t('pad.scroll')}</span>
+        {/if}
+      {/if}
+      <span><b>B</b>{t('window.close')}</span>
+    </footer>
+  {/if}
 </main>
 <AffinityTip />
 
@@ -559,6 +638,10 @@
   header button:hover { color:var(--gold-bright); background:var(--ui-surface-3,#252722); }
   .body { min-height:0; overflow:auto; padding:8px; }
   .page { position:relative; }
+  .page :global([data-pad]) { outline:2px solid var(--gold-bright); outline-offset:1px; border-radius:2px; opacity:1; }
+  .pad-bar { flex:0 0 26px; display:flex; align-items:center; justify-content:center; gap:14px; margin-top:auto; border-top:1px solid var(--ui-line-strong,#47483e); background:var(--ui-surface-3,#151817); color:var(--ui-text-2,#a6a89e); font-size:11px; white-space:nowrap; overflow:hidden; }
+  .pad-bar span { display:inline-flex; align-items:center; gap:4px; }
+  .pad-bar b { min-width:17px; padding:1px 4px; border:1px solid var(--ui-line-strong,#625337); border-radius:9px; color:var(--gold-bright); font-size:10px; line-height:13px; text-align:center; }
   .unique-picker{padding:18px;border:1px solid var(--ui-line-strong,#4a4030);background:radial-gradient(circle at top,var(--ui-tint,rgba(120,76,25,.12)),transparent 60%),var(--ui-sunk,#0b0d0d);text-align:center}.unique-picker>small{color:var(--ui-bad,#d54a45);text-transform:uppercase;letter-spacing:.08em}.unique-picker h2{margin:6px 0 14px;color:var(--gold-bright);font:16px var(--serif)}.unique-picker>p{color:var(--muted)}.unique-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.unique-options button{padding:14px 8px;border:1px solid var(--ui-line-strong,#625337);background:var(--ui-surface,#151713);color:var(--gold-bright)}.unique-options button:hover{border-color:var(--ui-line-strong,#b59b62);background:var(--ui-hover,#24251e)}.unique-options img{display:block;width:64px;height:96px;margin:0 auto 8px;object-fit:contain;filter:drop-shadow(0 2px 6px #000)}.unique-options strong,.unique-options span{display:block}.unique-options strong{font:12px var(--serif)}.unique-options span{margin-top:5px;color:var(--muted);font-size:10px}
   .mode-row { display:flex; justify-content:center; gap:20px; padding:4px; border:1px solid var(--ui-line,#34342e); border-top:0; background:var(--ui-sunk,#111311); }
   .mode-row button { border:0; background:none; color:var(--ui-text-2,#a7a89e); }

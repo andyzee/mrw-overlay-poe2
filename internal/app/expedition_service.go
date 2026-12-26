@@ -15,6 +15,7 @@ import (
 	"poe2filter/internal/collector"
 	"poe2filter/internal/filter"
 	"poe2filter/internal/overlay"
+	"poe2filter/internal/pad"
 	"poe2filter/internal/prices"
 )
 
@@ -264,9 +265,13 @@ func (s *AppService) captureExpedition() {
 func (s *AppService) hideExpeditionOnClick(seq int) {
 	// A Ritual's list stays through clicks (a favour is bought with one):
 	// only Escape takes it away.
-	pressed := overlay.ClickOrEscape
+	// With a controller any button that acts may change what is on screen
+	// (LB and RB go to another stash tab).
+	pressed := func() bool {
+		return overlay.ClickOrEscape() || s.padPressed(pad.A|pad.B|pad.X|pad.Y|pad.LB|pad.RB)
+	}
 	if s.ritualShowing() {
-		pressed = overlay.EscapeDown
+		pressed = func() bool { return overlay.EscapeDown() || s.padPressed(pad.B) }
 	}
 	held := pressed()
 	shown, start := false, time.Now()

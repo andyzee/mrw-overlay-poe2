@@ -130,6 +130,9 @@ type Snapshot struct {
 	// Mode is "hide" when the item was read with the hide shortcut (Alt+H):
 	// the window then offers to hide it instead of pricing it.
 	Mode string `json:"mode,omitempty"`
+	// Pad tells the item was asked for with the controller, which the window
+	// is then used with too.
+	Pad bool `json:"pad,omitempty"`
 }
 
 var (

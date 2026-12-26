@@ -566,6 +566,7 @@ func Run(opt Options) {
 		}
 	}
 	go svc.watchGameFocus()
+	go svc.watchPad()
 	if opt.GameDataDir == "" {
 		go svc.gamedata.Run(context.Background())
 	}

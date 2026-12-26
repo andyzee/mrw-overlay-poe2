@@ -220,6 +220,12 @@ func FocusGame() (switched, ok bool) {
 	if ForegroundWindow() == g {
 		return false, true
 	}
+	return true, BringToFront(g)
+}
+
+// BringToFront puts hwnd in front with the keyboard, and tells whether it is
+// there.
+func BringToFront(hwnd uintptr) bool {
 	for attempt := 0; attempt < 2; attempt++ {
 		if attempt == 1 {
 			// Windows refuses SetForegroundWindow unless the caller received
@@ -227,18 +233,18 @@ func FocusGame() (switched, ok bool) {
 			keyEvent(vkMenu, false)
 			keyEvent(vkMenu, true)
 		}
-		procSetForegroundWindow.Call(g)
+		procSetForegroundWindow.Call(hwnd)
 		deadline := time.Now().Add(250 * time.Millisecond)
 		for time.Now().Before(deadline) {
-			if ForegroundWindow() == g {
-				// Let the client process the activation before keys arrive.
+			if ForegroundWindow() == hwnd {
+				// Let it process the activation before keys arrive.
 				time.Sleep(80 * time.Millisecond)
-				return true, true
+				return true
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	return true, false
+	return false
 }
 
 // PointerShown tells whether the mouse pointer is on screen. The game hides

@@ -5,6 +5,7 @@ package overlay
 import "image"
 
 func ForegroundWindow() uintptr                  { return 0 }
+func BringToFront(uintptr) bool                  { return false }
 func PointerShown() bool                         { return true }
 func WindowPID(uintptr) uint32                   { return 0 }
 func IsGameWindow(uintptr) bool                  { return false }

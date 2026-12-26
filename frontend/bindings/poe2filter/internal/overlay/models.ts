@@ -482,6 +482,12 @@ export interface Settings {
      * closes it when open.
      */
     "build_hotkey": string;
+
+    /**
+     * Controller is the pair of controller buttons (Controllers) that checks
+     * an item's price, and held down shows the price labels; "off" for none.
+     */
+    "controller": string;
     "speedrun_corner"?: string;
     "speedrun_x"?: number;
     "speedrun_y"?: number;
@@ -500,6 +506,12 @@ export interface Snapshot {
      * the window then offers to hide it instead of pricing it.
      */
     "mode"?: string;
+
+    /**
+     * Pad tells the item was asked for with the controller, which the window
+     * is then used with too.
+     */
+    "pad"?: boolean;
 }
 
 export interface StatEntry {
