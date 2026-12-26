@@ -50,10 +50,12 @@ func (s *AppService) clearStash() func() {
 	if !ok {
 		return func() {}
 	}
-	area := invscan.StashArea(client.Dy()).Add(client.Min)
+	area := stashAreas(client.Dy()).Add(client.Min)
 	boxes := s.boxesOutOfRead(area)
 	x, y, moved := overlay.CursorPosition()
-	moved = moved && image.Pt(x, y).In(area) && !overlay.MouseButtonDown() && s.stashMayBeOpen()
+	// Played with a controller the game hides the pointer, and moving it
+	// would switch the game over to mouse and keyboard.
+	moved = moved && overlay.PointerShown() && image.Pt(x, y).In(area) && !overlay.MouseButtonDown() && s.stashMayBeOpen()
 	if moved {
 		rest := invscan.StashRest(client.Dy()).Add(client.Min)
 		overlay.MoveCursor(rest.X, rest.Y)
@@ -83,38 +85,69 @@ func (s *AppService) stashMayBeOpen() bool {
 	return !ok || area.Rest()
 }
 
-// readStash finds the listed items of the stash tab in pic (the stash
-// panel's part of a game client area height pixels high): the tab is taken
-// for a plain one first, then for a quad tab, whose slots are half the
-// size. side is the side of the slots read, sure how many slots were found
-// by their ground; noIcons tells slots were found but the item pictures
-// they are told by are not loaded yet.
-func (s *AppService) readStash(pic invscan.Img, height int) (read []invscan.Slot, side, sure int, noIcons bool) {
-	for _, kind := range []invscan.Kind{invscan.Plain, invscan.Quad} {
-		slots, found := invscan.StashSlots(pic, height, kind)
-		if len(slots) == 0 {
-			continue
-		}
-		sure = max(sure, found)
-		m := s.invScanMatcher(slots[0].Dx())
-		if m == nil {
-			noIcons = true
-			continue
-		}
-		if read = m.ReadSlots(pic, slots, found); len(read) > 0 {
-			return read, slots[0].Dx(), found, false
+// stashAreas is the part of the game's client area the stash's slots may be
+// in, played with mouse and keyboard or with a controller.
+func stashAreas(height int) image.Rectangle {
+	return invscan.StashArea(height).Union(invscan.StashAreaPad(height))
+}
+
+// stashTab is what may be a stash tab in a picture: its slots, the first
+// sure of them found by their ground, in the part of the picture it is in.
+type stashTab struct {
+	area  image.Rectangle
+	pic   invscan.Img
+	slots []image.Rectangle
+	sure  int
+}
+
+// stashTabs are the places a tab of the given kind may be at in shot, a
+// picture of a game client area height pixels high from (0, 0) on. The panel
+// stands elsewhere when the game is played with a controller, and part of its
+// slots show in the other layout's place too: the place with more slots comes
+// first.
+func stashTabs(shot image.Image, height int, kind invscan.Kind) (tabs []stashTab) {
+	for _, area := range []image.Rectangle{invscan.StashArea(height), invscan.StashAreaPad(height)} {
+		area = area.Intersect(shot.Bounds())
+		pic := invscan.FromImage(shot, area)
+		if slots, sure := invscan.StashSlots(pic, height, kind); len(slots) > 0 {
+			tabs = append(tabs, stashTab{area, pic, slots, sure})
 		}
 	}
-	return nil, 0, sure, noIcons
+	sort.SliceStable(tabs, func(i, j int) bool { return tabs[i].sure > tabs[j].sure })
+	return tabs
+}
+
+// readStash finds the listed items of the stash tab in shot, a picture of
+// the left of a game client area height pixels high; their slots are given in
+// shot. The tab is taken for a plain one first, then for a quad tab, whose
+// slots are half the size. from is the tab read, sure how many slots were
+// found by their ground; noIcons tells slots were found but the item pictures
+// they are told by are not loaded yet.
+func (s *AppService) readStash(shot image.Image, height int) (read []invscan.Slot, from stashTab, sure int, noIcons bool) {
+	for _, kind := range []invscan.Kind{invscan.Plain, invscan.Quad} {
+		for _, tab := range stashTabs(shot, height, kind) {
+			sure = max(sure, tab.sure)
+			m := s.invScanMatcher(tab.slots[0].Dx())
+			if m == nil {
+				noIcons = true
+				continue
+			}
+			if read = m.ReadSlots(tab.pic, tab.slots, tab.sure); len(read) > 0 {
+				for i := range read {
+					read[i].Rect = read[i].Rect.Add(tab.area.Min)
+				}
+				return read, tab, tab.sure, false
+			}
+		}
+	}
+	return nil, stashTab{}, sure, noIcons
 }
 
 // stashView looks for a stash tab in shot (the left of the game's client
 // area, height pixels high) and prices the listed items in its slots; ok is
 // false when shot shows no stash.
 func (s *AppService) stashView(shot *image.RGBA, height int) (view ExpeditionView, ok bool) {
-	area := invscan.StashArea(height).Intersect(shot.Bounds())
-	pic := invscan.FromImage(shot, area)
-	read, _, sure, noIcons := s.readStash(pic, height)
+	read, _, sure, noIcons := s.readStash(shot, height)
 	if noIcons {
 		if sure < stashLikely {
 			return view, false
@@ -134,7 +167,7 @@ func (s *AppService) stashView(shot *image.RGBA, height int) (view ExpeditionVie
 	}
 	style := s.expeditionStyler(snap)
 	for _, slot := range read {
-		at := slot.Rect.Add(area.Min)
+		at := slot.Rect
 		label := StashLabel{Count: slot.Stack, CountSure: !slot.Unsure,
 			X: float64(at.Min.X), Y: float64(at.Min.Y), W: float64(at.Dx()), H: float64(at.Dy())}
 		e, known := invscan.Pick(slot.Entries, slot.Marks)
@@ -230,7 +263,7 @@ func (s *AppService) captureStash() {
 		return
 	}
 	height := client.Dy()
-	area := invscan.StashArea(height)
+	area := stashAreas(height)
 	view := InvScanView{Stash: &StashScanView{}, Left: float64(area.Max.X) + 0.02*float64(height), Top: float64(area.Min.Y), Scale: float64(height) / 2160}
 	if overlay.MouseButtonDown() {
 		view.Message = "button"
@@ -251,8 +284,8 @@ func (s *AppService) captureStash() {
 		s.showInvScan(view, client)
 		return
 	}
-	pic := invscan.FromImage(img, img.Bounds())
-	read, side, _, noIcons := s.readStash(pic, height)
+	img.Rect = area // in the client area's own pixels
+	read, from, _, noIcons := s.readStash(img, height)
 	if noIcons {
 		s.loadScanIcons()
 		view.Message = "loading"
@@ -264,8 +297,9 @@ func (s *AppService) captureStash() {
 		s.showInvScan(view, client)
 		return
 	}
+	view.Left = float64(from.area.Max.X) + 0.02*float64(height)
 	snap := s.eng.Prices()
-	scan := stashlog.Scan{At: time.Now(), Side: float64(side) / float64(height)}
+	scan := stashlog.Scan{At: time.Now(), Side: float64(from.slots[0].Dx()) / float64(height)}
 	groups := map[string]int{}
 	for _, slot := range read {
 		e, known := invscan.Pick(slot.Entries, slot.Marks)
@@ -277,7 +311,7 @@ func (s *AppService) captureStash() {
 			continue
 		}
 		groups[e.Group]++
-		at := slot.Rect.Add(area.Min)
+		at := slot.Rect
 		scan.Slots = append(scan.Slots, stashlog.Slot{
 			X: float64(at.Min.X+at.Max.X) / 2 / float64(height), Y: float64(at.Min.Y+at.Max.Y) / 2 / float64(height),
 			Name: e.Name, Count: slot.Stack, Unsure: slot.Unsure,
