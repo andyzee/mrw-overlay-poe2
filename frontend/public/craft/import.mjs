@@ -62,7 +62,9 @@ function match(block, data) {
   });
   return byPool(named.filter(m => m.tier === block.tier && sameShape(m)))[0]
     || byPool(named.filter(sameShape))[0]
-    || byPool(named.filter(m => m.tier === block.tier))[0]
+    // Reworded since the data was made. A pool of its own (pools.mjs) is only
+    // taken by its wording: every alloy's modifier is called "Verisium".
+    || byPool(named.filter(m => m.tier === block.tier && !m.extra))[0]
     || byPool(rows.filter(sameShape))[0]
     || null;
 }
@@ -111,6 +113,22 @@ export function runeStatLines(raw, runes) {
   const craft = new Set(Object.values(runes || {}).map(r => r.text));
   return String(raw).split(/\r?\n/).map(l => l.trim()).filter(l => /\(rune\)$/i.test(l))
     .map(l => l.replace(/\s*\(rune\)$/i, '')).filter(l => !craft.has(l));
+}
+
+/** The implicits of a copied item at their rolls, the skill its base grants among them. */
+export function implicitLines(raw) {
+  const found = [];
+  let block = '';
+  for (const line of String(raw).split(/\r?\n/).map(l => l.trim())) {
+    const m = header.exec(line);
+    if (m) { block = m[2]; continue; }
+    if (!line || line.startsWith('---')) { block = ''; continue; }
+    // A modifier can grant a skill too; the base's own stands outside of any.
+    if (block === 'Implicit' || (!block && /\(implicit\)$|^Grants Skill: /i.test(line))) {
+      found.push(line.replace(note, '').replace(unscalable, '').replace(range, ''));
+    }
+  }
+  return found;
 }
 
 /** The craft runes in a copied item's sockets, by their line ("Can roll Marksman modifiers (rune)"). */

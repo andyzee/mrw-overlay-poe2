@@ -14,6 +14,7 @@
   import LeagueMenu from './lib/LeagueMenu.svelte'
   import Segmented from './lib/Segmented.svelte'
   import { priceStarts } from './lib/pricePreset'
+  import { controllerChoices, padNames } from './lib/padNav'
   import ConfirmDialog from './lib/ConfirmDialog.svelte'
   import ListEditor from './lib/ListEditor.svelte'
   import ExoticGroup from './lib/ExoticGroup.svelte'
@@ -2021,6 +2022,14 @@
                         {/if}
                         {@render hkRow('market_hotkey', 'hk.market', 'hk.marketHint')}
                         {@render hkRow('hide_hotkey', 'hk.hide', 'hk.hideHint')}
+                        {#if !isMac}
+                          <label class="field start-field">
+                            <span>{t('pad.title')}<small>{t('pad.hint')}</small></span>
+                            <select bind:value={overlaySettings.controller} onchange={queueOverlaySave}>
+                              {#each controllerChoices as choice (choice)}<option value={choice}>{choice === 'off' ? t('pad.off') : choice.split('+').map((b) => padNames[b]).join(' + ')}</option>{/each}
+                            </select>
+                          </label>
+                        {/if}
                       {:else if section === 'craft'}
                         {@render hkRow('craft_hotkey', 'hk.craftKey', 'hk.craftKeyHint')}
                       {:else if section === 'build'}

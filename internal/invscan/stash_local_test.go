@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -54,8 +55,13 @@ func TestLocalStash(t *testing.T) {
 	b := src.Bounds()
 	pic := FromImage(src, b)
 	start := time.Now()
-	// The shot is the left of a game client area 2160 pixels high.
-	area := StashArea(2160).Intersect(b)
+	// The shot is the left of a game client area 2160 pixels high, or
+	// INVSCAN_HEIGHT.
+	height := 2160
+	if h, err := strconv.Atoi(os.Getenv("INVSCAN_HEIGHT")); err == nil {
+		height = h
+	}
+	area := StashArea(height).Intersect(b)
 	// INVSCAN_AREA: the part of the shot to read instead, "x0,y0,x1,y1".
 	if at := os.Getenv("INVSCAN_AREA"); at != "" {
 		var x0, y0, x1, y1 int
@@ -69,7 +75,7 @@ func TestLocalStash(t *testing.T) {
 	if os.Getenv("INVSCAN_QUAD") != "" {
 		kind = Quad
 	}
-	slots, sure := StashSlots(pic, 2160, kind)
+	slots, sure := StashSlots(pic, height, kind)
 	for i, r := range slots {
 		t.Logf("slot %2d sure %v %4d,%4d light %.0f", i, i < sure, r.Min.X+area.Min.X, r.Min.Y+area.Min.Y, light(pic, r))
 	}

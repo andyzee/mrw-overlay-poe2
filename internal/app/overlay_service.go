@@ -519,14 +519,15 @@ func (s *AppService) OpenTradePage(rawURL string) error {
 	return s.app.Browser.OpenURL(rawURL)
 }
 
-func (s *AppService) captureOverlay() { s.captureItem("") }
+func (s *AppService) captureOverlay() { s.captureItem("", false) }
 
 // captureHide reads the item like the price check, for the hide window.
-func (s *AppService) captureHide() { s.captureItem("hide") }
+func (s *AppService) captureHide() { s.captureItem("hide", false) }
 
 // captureItem copies the item under the cursor from the game and shows it
-// in the compact window, priced (mode "") or to hide (mode "hide").
-func (s *AppService) captureItem(mode string) {
+// in the compact window, priced (mode "") or to hide (mode "hide"); pad tells
+// that it was asked for with the controller.
+func (s *AppService) captureItem(mode string, pad bool) {
 	s.overlayMu.RLock()
 	enabled := s.overlaySettings.Enabled
 	s.overlayMu.RUnlock()
@@ -538,6 +539,10 @@ func (s *AppService) captureItem(mode string) {
 		return
 	}
 	defer s.copying.Unlock()
+	show := func(snap overlay.Snapshot) {
+		snap.Mode, snap.Pad = mode, pad
+		s.showOverlaySnapshot(snap)
+	}
 	// The shortcut is global, so it also fires while our own window has focus;
 	// the copy keys go to the focused window and must reach the game instead.
 	switched, inFront := overlay.FocusGame()
@@ -552,7 +557,7 @@ func (s *AppService) captureItem(mode string) {
 	if raw == "" {
 		before = overlay.ClipboardSequence()
 		if err := overlay.CopyItem(); err != nil {
-			s.showOverlaySnapshot(overlay.Snapshot{Error: err.Error(), Mode: mode})
+			show(overlay.Snapshot{Error: err.Error()})
 			return
 		}
 		raw = s.copiedItem(before, 300*time.Millisecond)
@@ -585,20 +590,20 @@ func (s *AppService) captureItem(mode string) {
 		}
 		if !ok {
 			log.Printf("overlay: the game copied no item (focus moved to it: %t, in front: %t)", switched, inFront)
-			s.showOverlaySnapshot(overlay.Snapshot{Error: i18n.T("overlay.noCopy"), Mode: mode})
+			show(overlay.Snapshot{Error: i18n.T("overlay.noCopy")})
 			return
 		}
 		log.Print("overlay: the game copied no item, its name was read off the screen")
 		raw = text
 	}
 	if err != nil {
-		s.showOverlaySnapshot(overlay.Snapshot{Error: i18n.T("overlay.catalogFailed", err), Mode: mode})
+		show(overlay.Snapshot{Error: i18n.T("overlay.catalogFailed", err)})
 		return
 	}
 	item, err := overlay.ParseItemWith(raw, catalog, opts)
 	if err != nil {
 		// Whatever the parser tripped on, the copy was not a game item.
-		s.showOverlaySnapshot(overlay.Snapshot{Error: i18n.T("overlay.notAnItem"), Mode: mode})
+		show(overlay.Snapshot{Error: i18n.T("overlay.notAnItem")})
 		return
 	}
 	if shown != "" {
@@ -610,7 +615,7 @@ func (s *AppService) captureItem(mode string) {
 			item.DisplayBase = shown
 		}
 	}
-	s.showOverlaySnapshot(overlay.Snapshot{Item: &item, Mode: mode})
+	show(overlay.Snapshot{Item: &item})
 }
 
 // copiedItem is the item text the game puts on the clipboard after the
@@ -720,6 +725,7 @@ func (s *AppService) openOverlay(inGame bool) {
 	s.applyOverlayScale()
 	s.positionOverlayWindow(s.overlayWindow, destination)
 	s.overlayWindow.tell("overlay-item", snap)
+	s.padWindow.Store(snap.Pad)
 	if !inGame {
 		s.overlayWindow.Show()
 		// A non-activating Mac panel can be clicked when needed. Leave keyboard
@@ -734,6 +740,9 @@ func (s *AppService) openOverlay(inGame bool) {
 	// window the focus, and from then on it behaves like any other.
 	overlay.ShowQuietly(uintptr(s.overlayWindow.NativeWindow()))
 	s.overlayWindow.Show()
+	if snap.Pad && s.takePadFocus() {
+		return
+	}
 	go s.closeQuietOverlay(s.quietShown.Add(1))
 }
 
