@@ -424,8 +424,7 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 					s.macInput.Unlock()
 					return
 				}
-				// A chat paste may have completed while waiting for the lock.
-				// Its clipboard restoration is not a newly copied item.
+				// Only accept clipboard changes after acquiring the input lock.
 				baseline := C.pasteboardChangeCount()
 				posted := automatic && postGameCopy()
 				var raw string

@@ -391,14 +391,15 @@ an unfinished drag.
 Enable **Settings → Game commands** to send chat lines while PoE 2 is in
 front. The defaults are **F5** for `/hideout`, **F6** for `/dnd`, **F7** to
 invite the last whisperer and **F8** to reply. Check the configured text
-before using a key. On media keyboards, hold **Fn** as needed.
+before using a key. Start with chat closed and no unsent draft. On media
+keyboards, hold **Fn** as needed.
 
 **Settings → Updates** controls automatic filter reload. After a successful
 write, MrW sends `/reloaditemfilter` once the next loading screen ends with
 the game in front. This works independently of chat shortcuts. Both use
-Accessibility and temporarily use the clipboard. Reload and `{last}` also
-require the game log. Check the status in Settings and select **Choose game
-log…** from the menu bar if needed.
+Accessibility to type directly into chat without changing the clipboard.
+Reload and `{last}` also require the game log. Check the status in Settings
+and select **Choose game log…** from the menu bar if needed.
 
 Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask

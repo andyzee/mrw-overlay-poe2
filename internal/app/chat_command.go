@@ -112,8 +112,7 @@ func (s *AppService) overGame(hwnd uintptr) bool {
 	return false
 }
 
-// sendChatCommand types a line into the game's chat through the clipboard,
-// as the trade tools do, and puts the player's clipboard back afterwards.
+// sendChatCommand types a chat line directly on macOS and via the clipboard on Windows.
 // A line naming the last whisperer is not sent while nobody has whispered.
 func (s *AppService) sendChatCommand(text string) bool {
 	if strings.Contains(text, overlay.LastWhisperer) {

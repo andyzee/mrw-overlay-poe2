@@ -145,7 +145,7 @@ type AppService struct {
 	marketSnapshot *overlay.Snapshot
 	settingsWindow *page
 	macPage        atomic.Pointer[macPageRequest]
-	macInput       sync.Mutex // serialize chat paste and hovered-item copy
+	macInput       sync.Mutex // serialize chat input and hovered-item copy
 	overlayHotkey  string
 	rebindOverlay  func(old, next overlay.Settings) error
 	hotkeyCapture  bool
