@@ -97,9 +97,15 @@ export interface Item {
     "quality": number;
 
     /**
-     * RuneSockets counts the "S" entries of the Sockets line.
+     * RuneSockets counts the "S" entries of the Sockets line, not jewel sockets.
      */
     "runeSockets": number;
+
+    /**
+     * ExtraSockets is set when those are more than the item normally takes
+     * (an exceptional drop, a corruption): the search then asks for them.
+     */
+    "extraSockets": boolean;
 
     /**
      * A gem's level and support sockets ("Sockets: G G"); zero on other items.
@@ -476,6 +482,12 @@ export interface Settings {
      * closes it when open.
      */
     "build_hotkey": string;
+
+    /**
+     * Controller is the pair of controller buttons (Controllers) that checks
+     * an item's price, and held down shows the price labels; "off" for none.
+     */
+    "controller": string;
     "speedrun_corner"?: string;
     "speedrun_x"?: number;
     "speedrun_y"?: number;
@@ -494,6 +506,12 @@ export interface Snapshot {
      * the window then offers to hide it instead of pricing it.
      */
     "mode"?: string;
+
+    /**
+     * Pad tells the item was asked for with the controller, which the window
+     * is then used with too.
+     */
+    "pad"?: boolean;
 }
 
 export interface StatEntry {

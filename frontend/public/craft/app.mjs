@@ -9,8 +9,10 @@ import { catalystRules, catalystBoost, augmentedMod, catalystFromCopy, catalystT
 import { infuserRules, maxQuality, qualityOrb, infuserBeyond, currentQuality, corruptChance } from './infuser.mjs';
 import { omenDefinitions, relevantOmens, omenEffects, filterOmenRows, orbOmenReason, applyOrbOmens } from './omens.mjs';
 import { t, setLang, locale, num, variantName, currentLang } from './i18n.mjs';
-import { pageFor, importItem, runesFor, runeStatLines } from './import.mjs';
-import { baseStats, requirementLine } from './stats.mjs';
+import { pageFor, importItem, runesFor, runeStatLines, implicitLines } from './import.mjs';
+import { buildPanel } from './build.mjs';
+import { conversionRunes, applyConversion } from './convert.mjs';
+import { baseStats, baseDamage, requirementLine } from './stats.mjs';
 import { lineKey, targetOf, hasTarget, targetReason, fastRunner, stats, histogram } from './simulate.mjs';
 import { corrupt, corruptReason, corruptOutcomes, isLocked } from './corrupt.mjs';
 import { parseLibrary, entryFor, sameCraft, addEntry, keepCraft, removeEntry } from './library.mjs';
@@ -43,7 +45,7 @@ let savedId = '';
 // The game's version ("1.0.0c"), which the app reads from the game itself; ''
 // until it has told, or when it cannot.
 let gameVersion = '';
-let runes = {}, specials = {}, specialSelected = 'preserved-rib', prices = {currency:[]}, priceOverrides = {}, archives = [], sessionStart = new Date().toISOString();
+let runes = {}, conversions = {}, specials = {}, specialSelected = 'preserved-rib', prices = {currency:[]}, priceOverrides = {}, archives = [], sessionStart = new Date().toISOString();
 // Legacy archives remain in the draft, but are no longer created or displayed.
 const storageKey = 'mrw-craft-v1';
 let mode = 'basic', omens = {}, activeOmens = {basic:[],desecrate:[],essence:[],liquid:[]};
@@ -98,7 +100,7 @@ function withRunes(state, list) {
   delete next.rune; delete next.runePool;
   return next;
 }
-const runeShort = r => r.kind === 'pool' ? r.label : r.kind === 'suffix' ? '+1 Suffix' : '+1 Crafted';
+const runeShort = r => r.kind === 'pool' ? r.label : r.kind === 'suffix' ? '+1 Suffix' : r.kind === 'convert' ? `→ ${r.to[0].toUpperCase()}${r.to.slice(1)}` : '+1 Crafted';
 // The runes of the current page ("Gloves: Can roll Marksman modifiers").
 const pageRunes = (page = item.base) => Object.entries(runes).filter(([, r]) => r.pages.includes(page));
 function persist() {
@@ -149,7 +151,7 @@ function commit(next, label, usage = null, { newSession = false, shared = null, 
   if (otherBase || fromGame) baseCost = null;
   // Removed modifiers are listed only after a currency; one taken off by
   // hand needs no reminder.
-  const changes = newSession ? null : modChanges(item, next, { removed: usages.length > 0 });
+  const changes = newSession ? null : modChanges(item, next, { removed: usages.length > 0, inPlace: op === 'rune' });
   // The base's affix limits travel with the item for the engine.
   item = { ...next, baseSlots: currentBase(next)?.slots || null };
   lastChange = changes && anyChange(changes) ? { item, at: performance.now(), ...changes } : null;
@@ -242,13 +244,13 @@ function renderClassPicker() {
     }));
     select.value = id;
     select.disabled = Boolean(item.reveal) || Boolean(id && runes[id]?.bound);
-    select.title = id && runes[id] ? runes[id].text : '';
+    select.title = id && runes[id] ? runes[id].effect || runes[id].text : '';
     select.onchange = () => setRune(i, select.value);
     wrap.append(label, select);
     return wrap;
   }));
   $('rune-hint').textContent = !sockets ? (available.length ? t('rune.needSocket') : '')
-    : list.some(id => runes[id]?.bound) ? t('rune.bound') : t('rune.hint');
+    : list.some(id => runes[id]?.bound) ? t('rune.bound') : t('rune.hint') + (available.some(([, r]) => r.kind === 'convert') ? ` ${t('rune.convertHint')}` : '');
   $('source-link').href = `https://poe2db.tw/us/${encodeURIComponent(item.base)}#ModifiersCalc`;
 }
 
@@ -333,16 +335,16 @@ function renderItem() {
     text.title = mod.forgemark ? t('forge.markHint') : `${mod.name}${mod.forged && Number.isFinite(mod.tier) && mod.pool !== 'bloodmark' ? ` · T${mod.tier}` : ''} · ${mod.desecrated ? 'Desecrated' : mod.pool}${mod.fractured && isCrafted(mod) ? ' · Crafted' : ''}${mod.fractured ? ' · Fractured' : ''}${raised ? ` · ${rolledWithRange(mod)} + ${item.catalyst.quality}%` : ''}` +
       (legacy ? `
 ${t('mod.retired')}` : '');
-    const tier = element('span', !mod.forgemark && isCrafted(mod) ? 'C' : tierTag(mod), 'mod-tier');
+    const mark = element('span', !mod.forgemark && isCrafted(mod) ? 'C' : tierTag(mod), 'mod-tier');
     if (legacy) {
-      const mark = element('span', '!', 'retired-tag');
-      mark.title = t('mod.retired');
-      tier.prepend(mark);
+      const warning = element('span', '!', 'retired-tag');
+      warning.title = t('mod.retired');
+      mark.prepend(warning);
     }
-    row.append(text, tier);
+    row.append(text, mark);
     const was = change?.changed.find(c => c.index === index);
     if (change?.added.includes(index)) flag(row, text, t('mod.flag.new'), t('mod.flag.newHint'));
-    else if (was) flag(row, text, t('mod.flag.changed'), String(was.old.values) !== String(mod.values) ? t('mod.flag.was', rolledWithRange(was.old)) : '');
+    else if (was) flag(row, text, t('mod.flag.changed'), was.old.text !== mod.text || String(was.old.values) !== String(mod.values) ? t('mod.flag.was', rolledWithRange(was.old)) : '');
     row.onclick = event => {
       if (held || event.target.closest('.mod-editor')) return;
       openMod = openMod === key ? '' : key; renderItem();
@@ -408,6 +410,7 @@ ${t('mod.retired')}` : '');
     $('history').append(li);
   }
   if (!visibleHistory.length) $('history').append(element('li', t('history.empty')));
+  impact.refresh();
 }
 
 // The cost as it reads, for the craft and for a shared one: the total, then
@@ -439,11 +442,11 @@ function renderProps(state, props, runeLines) {
     if (stats.ev) line('Evasion Rating', stats.ev, stats.ev !== plain.ev);
     if (stats.es) line('Energy Shield', stats.es, stats.es !== plain.es);
     if (stats.phys) {
-      line('Physical Damage', `${stats.phys[0]}-${stats.phys[1]}`, stats.phys.join() !== plain.phys.join());
-      for (const e of stats.elemental) line(`${e.kind} Damage`, `${e.min}-${e.max}`, true);
+      if (stats.phys[1]) line('Physical Damage', `${stats.phys[0]}-${stats.phys[1]}`, stats.phys.join() !== plain.phys.join());
+      for (const e of stats.elemental) line(`${e.kind} Damage`, `${e.min}-${e.max}`, !plain.elemental.some(p => p.kind === e.kind && p.min === e.min && p.max === e.max));
       line('Critical Hit Chance', `${stats.crit.toFixed(2)}%`, stats.crit !== plain.crit);
       line('Attacks per Second', stats.aps.toFixed(2), stats.aps !== plain.aps);
-      line('DPS', `${num(stats.dps, 1)} (P ${num(stats.pdps, 1)} · E ${num(stats.edps, 1)})`, false, 'dps');
+      line('DPS', `${num(stats.dps, 1)} (P ${num(stats.pdps, 1)} · E ${num(stats.edps, 1)}${stats.cdps ? ` · C ${num(stats.cdps, 1)}` : ''})`, false, 'dps');
     }
   }
   if (state.catalyst?.quality) line(`Quality (${catalystTypes[state.catalyst.id]?.label || '?'} Modifiers)`, `+${state.catalyst.quality}%`, true);
@@ -457,7 +460,7 @@ function renderProps(state, props, runeLines) {
   });
   for (const text of state.runeStats || []) runeLines.append(element('div', text, 'rune'));
   for (const id of runesOf(state)) if (runes[id]) {
-    const line = element('div', runes[id].text, 'rune'); line.title = runes[id].name; runeLines.append(line);
+    const line = element('div', runes[id].text, 'rune'); line.title = runes[id].effect ? `${runes[id].name}: ${runes[id].effect}` : runes[id].name; runeLines.append(line);
   }
   const req = base ? requirementLine(base.req || {}) : '';
   if (req) props.append(element('div', req, 'req'));
@@ -1000,12 +1003,12 @@ function renderMods() {
         description.append(element('p', row.text));
         const eligible = potential.some(m => m.source_id === row.source_id);
         const weight = potential.find(m => m.source_id === row.source_id)?.weight ?? row.weight;
-        const share = chance?.odds ? (chance.odds.get(row.source_id) ? pct(chance.odds.get(row.source_id)) : '—')
+        const portion = chance?.odds ? (chance.odds.get(row.source_id) ? pct(chance.odds.get(row.source_id)) : '—')
           : eligible && total ? `${num(weight / total * 100, 3)}%` : '—';
         const facts = element('small', `${row.name} · ilvl ${row.required_ilvl} · w ${row.weight}`);
         const note = weightMark(row);
         if (note) facts.append(note);
-        facts.append(` · ${share}`);
+        facts.append(` · ${portion}`);
         description.append(facts);
         const button = element('button', active ? '✓' : existing ? '↔' : '+');
         const reason = share ? t('share.noHand') : listReason(row, existingIndex);
@@ -1060,7 +1063,14 @@ function setRune(index, id) {
     const list = runesOf(item), rune = runes[id], current = runes[list[index]];
     if (current?.bound || (id && list.includes(id)) || (!rune && !current)) { renderItem(); return; }
     list[index] = rune ? id : '';
-    commit(withRunes({ ...item, sockets: socketsOf(item) }, list), rune ? t('rune.socketed', rune.name) : t('rune.swapped', current.name),
+    // A rune of Aldur does its work as it goes in.
+    let base = item, label = rune ? t('rune.socketed', rune.name) : t('rune.swapped', current.name);
+    if (rune?.kind === 'convert') {
+      let done;
+      try { done = applyConversion(item, data(), rune, conversions); } catch (error) { renderItem(); throw error; }
+      base = done.item; label = done.count ? t('rune.converted', done.count, rune.name) : t('rune.convertedNone', rune.name);
+    }
+    commit(withRunes({ ...base, sockets: socketsOf(item) }, list), label,
       rune ? payment(id, rune) : null, { op: 'rune' });
   });
 }
@@ -1083,7 +1093,7 @@ $('sockets').onchange = () => attempt(() => {
 let pickerRows = [], pickerActive = 0;
 const baseSummary = b => [
   b.ar && `AR ${b.ar}`, b.ev && `EV ${b.ev}`, b.es && `ES ${b.es}`, b.block && `Block ${b.block}%`,
-  b.phys && `${b.phys[0]}-${b.phys[1]} · ${b.aps.toFixed(2)}/s`,
+  b.phys && `${Object.entries(baseDamage(b)).map(([kind, [min, max]]) => `${min}-${max}${kind === 'Physical' ? '' : ` ${kind}`}`).join(' + ')} · ${b.aps.toFixed(2)}/s`,
 ].filter(Boolean).join(' · ');
 function highlight(text, query) {
   const span = element('b');
@@ -1352,14 +1362,14 @@ function markRemoval(action) {
   try { removal = effectsFor('basic', selected, rule).removal || {}; } catch { return; }
   const options = removable(item, removal);
   if (!options.length) return;
-  const share = Math.min(1, (removal.count || 1) / options.length);
+  const odds = Math.min(1, (removal.count || 1) / options.length);
   for (const row of rows) {
     const hit = options.includes(Number(row.dataset.index));
     row.classList.add(hit ? 'may-remove' : 'kept');
     if (hit) {
-      const odds = element('span', t('remove.odds', num(share * 100, share < 1 ? 1 : 0)), 'remove-odds');
-      odds.title = t('remove.oddsHint');
-      row.querySelector('.mod-side').append(odds);
+      const tag = element('span', t('remove.odds', num(odds * 100, odds < 1 ? 1 : 0)), 'remove-odds');
+      tag.title = t('remove.oddsHint');
+      row.querySelector('.mod-side').append(tag);
     }
   }
 }
@@ -1378,7 +1388,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape' && he
 document.addEventListener('keydown', event => { if (event.key === 'F11') { event.preventDefault(); parent.postMessage({ type: 'craft-size' }, location.origin); } });
 $('item-card').addEventListener('click', event => {
   const action = heldAction();
-  if (!action || event.target.closest('button, input, select, label')) return;
+  if (!action || event.target.closest('button, input, select, label, .build-impact')) return;
   if (!action.ok) { status(action.reason, 'error'); return; }
   if (action.forge) {
     if (!picking) startPick(); else markClicked(event.target.closest('.item-mod'), action.forge);
@@ -1405,6 +1415,7 @@ async function importCopied(copied) {
     if (baseList(where.page).some(b => b.name === copied.baseType)) next.baseName = copied.baseType;
     const found = runesFor(copied.raw, where.page, runes);
     next.runeStats = runeStatLines(copied.raw, runes);
+    next.implicits = implicitLines(copied.raw);
     const socketLine = /^Sockets: (.+)$/m.exec(copied.raw);
     const sockets = Math.min(maxSockets(where.page), Math.max(found.length, socketLine ? socketLine[1].trim().split(/\s+/).length : 0));
     Object.assign(next, withRunes({ ...next, sockets }, [...found, ...Array(Math.max(0, sockets - found.length)).fill('')].slice(0, sockets)));
@@ -1642,6 +1653,12 @@ function server(call, ...args) {
     parent.postMessage({ type: 'craft-server', id, call, args }, location.origin);
   });
 }
+// The item as the game would copy it, for the app.
+const itemText = options => craftText({ ...item, quality: qualityOf(item), sockets: socketsOf(item) }, classOf(item.base)?.itemClass, currentBase(), options);
+const impact = buildPanel({
+  host: $('build-impact'), ask: text => server('build', text), paused: () => Boolean(simBusy),
+  item: () => { if (item.reveal) throw new Error(t('err.pendingReveal')); return itemText({ full: true }); },
+});
 async function askGame() {
   try {
     const version = await server('game');
@@ -1819,7 +1836,8 @@ try {
   if (rules['greater-orb-of-augmentation']) rules['greater-orb-of-augmentation'].name = 'Greater Orb of Augmentation';
   // PoE2DB names the Vaal Orb after the Perfect Exalted Orb.
   if (rules['vaal-orb']) rules['vaal-orb'].name = 'Vaal Orb';
-  specials = mergeRules(specialData.rules, craftRules.specials); runes = specialData.runes || {};
+  specials = mergeRules(specialData.rules, craftRules.specials);
+  conversions = craftRules.conversions || {}; runes = { ...(specialData.runes || {}), ...conversionRunes(conversions) };
   omens = omenDefinitions(rules);
   if (omens['omen-of-the-liege']) omens['omen-of-the-liege'].icon = 'Art/2DItems/Currency/Omens/OmenOnAbyssGuarenteedLichTypeMod2.webp';
   let restored = false;
@@ -1862,7 +1880,7 @@ const parentOrigin = location.origin;
 $('price-check').onclick = () => {
   try {
     $('price-check').disabled = true;
-    parent.postMessage({type:'craft-price',raw:craftText({ ...item, quality: qualityOf(item), sockets: socketsOf(item) }, classOf(item.base)?.itemClass, currentBase())},parentOrigin);
+    parent.postMessage({type:'craft-price',raw:itemText()},parentOrigin);
   } catch (error) { status(error.message,'error'); renderItem(); }
 };
 window.addEventListener('message',event => {
@@ -1892,6 +1910,8 @@ window.addEventListener('message',event => {
     status(t('lib.saveFailed', event.data.error), 'error');
   } else if (event.data?.type === 'craft-server' && !event.data.call) {
     answers.get(event.data.id)?.(event.data);
+  } else if (event.data?.type === 'craft-build') {
+    impact.status(event.data);
   } else if (event.data?.type === 'craft-result') {
     status(event.data.error || event.data.message || t('market.sent'),event.data.error ? 'error' : 'success');
     renderItem();

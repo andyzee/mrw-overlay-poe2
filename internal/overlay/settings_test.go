@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"poe2filter/internal/pad"
 )
 
 func TestOverlayIsOffUntilEnabled(t *testing.T) {
@@ -247,5 +249,23 @@ func TestStashScanDefaults(t *testing.T) {
 	s.StashScan, s.StashScanHotkey = true, s.InventoryScanHotkey
 	if s.DistinctHotkeys() == nil {
 		t.Fatal("stash scan shortcut equal to the inventory scan's was accepted")
+	}
+}
+
+// A settings file from before the controller gets the app's own buttons, one
+// with others keeps them, and what is no choice becomes the app's own.
+func TestControllerSetting(t *testing.T) {
+	for in, want := range map[string]string{"": Controllers[0], "off": "off", "back+r3": "back+r3", "a": Controllers[0]} {
+		s := DefaultSettings()
+		s.Controller = in
+		s.Normalize()
+		if s.Controller != want {
+			t.Errorf("controller %q became %q, want %q", in, s.Controller, want)
+		}
+	}
+	for _, choice := range Controllers {
+		if (pad.Parse(choice) == 0) != (choice == ControllerOff) {
+			t.Errorf("choice %q is not a pair of buttons", choice)
+		}
 	}
 }

@@ -40,18 +40,22 @@ func (w *stubWindow) SetBounds(r application.Rect) { w.bounds = r }
 // for good, and which pages are asked to leave.
 type stubPages struct {
 	pages
-	note   sync.Mutex
-	made   []application.Window
-	closed []application.Window
-	asked  []string
+	note    sync.Mutex
+	made    []application.Window
+	quietly []application.Window // of made, those that leave the game the keyboard
+	closed  []application.Window
+	asked   []string
 }
 
 func newStubPages() *stubPages {
 	p := &stubPages{}
-	p.make = func(w application.Window) {
+	p.make = func(w application.Window, quiet bool) {
 		p.note.Lock()
 		defer p.note.Unlock()
 		p.made = append(p.made, w)
+		if quiet {
+			p.quietly = append(p.quietly, w)
+		}
 	}
 	p.unmake = func(w application.Window) {
 		p.note.Lock()
@@ -362,5 +366,19 @@ func TestPagesUsedWhileTheyLeave(t *testing.T) {
 	}
 	if seen[pg.window()] {
 		t.Fatal("the page stands for a closed window")
+	}
+}
+
+// A window that leaves the keyboard with the game is made so too, and only
+// such a one: a box, which never takes it, and the price window.
+func TestQuietPageIsMadeQuietly(t *testing.T) {
+	p := newStubPages()
+	price, market := p.page("overlay", hides), p.page("market", hides)
+	price.quiet = true
+	p.start()
+	p.loaded(t, price)
+	p.loaded(t, market)
+	if len(p.quietly) != 1 || p.quietly[0] != price.window() {
+		t.Fatalf("%d of %d windows made quietly, want the price window alone", len(p.quietly), len(p.made))
 	}
 }

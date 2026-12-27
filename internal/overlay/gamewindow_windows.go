@@ -27,6 +27,7 @@ var (
 	procSetWindowLongPtrW        = user32.NewProc("SetWindowLongPtrW")
 	procCallWindowProcW          = user32.NewProc("CallWindowProcW")
 	procSetForegroundWindow      = user32.NewProc("SetForegroundWindow")
+	procGetCursorInfo            = user32.NewProc("GetCursorInfo")
 	procGetWindowLongPtrW        = user32.NewProc("GetWindowLongPtrW")
 
 	kernel32                       = syscall.NewLazyDLL("kernel32.dll")
@@ -219,6 +220,12 @@ func FocusGame() (switched, ok bool) {
 	if ForegroundWindow() == g {
 		return false, true
 	}
+	return true, BringToFront(g)
+}
+
+// BringToFront puts hwnd in front with the keyboard, and tells whether it is
+// there.
+func BringToFront(hwnd uintptr) bool {
 	for attempt := 0; attempt < 2; attempt++ {
 		if attempt == 1 {
 			// Windows refuses SetForegroundWindow unless the caller received
@@ -226,18 +233,32 @@ func FocusGame() (switched, ok bool) {
 			keyEvent(vkMenu, false)
 			keyEvent(vkMenu, true)
 		}
-		procSetForegroundWindow.Call(g)
+		procSetForegroundWindow.Call(hwnd)
 		deadline := time.Now().Add(250 * time.Millisecond)
 		for time.Now().Before(deadline) {
-			if ForegroundWindow() == g {
-				// Let the client process the activation before keys arrive.
+			if ForegroundWindow() == hwnd {
+				// Let it process the activation before keys arrive.
 				time.Sleep(80 * time.Millisecond)
-				return true, true
+				return true
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	return true, false
+	return false
+}
+
+// PointerShown tells whether the mouse pointer is on screen. The game hides
+// it while it is played with a controller.
+func PointerShown() bool {
+	info := struct {
+		size, flags uint32
+		cursor      uintptr
+		x, y        int32
+	}{}
+	info.size = uint32(unsafe.Sizeof(info))
+	const showing = 1
+	r, _, _ := procGetCursorInfo.Call(uintptr(unsafe.Pointer(&info)))
+	return r == 0 || info.flags&showing != 0
 }
 
 // GameCenter returns the physical centre of the game window.
