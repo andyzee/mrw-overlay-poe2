@@ -187,3 +187,66 @@ func TestMacPriceCardFitsDestination(t *testing.T) {
 		}
 	}
 }
+
+func TestMacChatShortcuts(t *testing.T) {
+	cfg := overlay.DefaultSettings()
+	cfg.ChatEnabled = true
+	s := &AppService{overlaySettings: cfg}
+	p := macPress{macChatStart, "F5"}
+	if cfg.Enabled || s.macShortcutKeys(true)[macChatStart] != "F5" || s.macChatLine(p) != "/hideout" {
+		t.Fatal("chat should work independently of price check")
+	}
+	if s.macShortcutKeys(false) != (macShortcuts{}) {
+		t.Fatal("registered outside game")
+	}
+	s.overlaySettings.Commands[0].Text = "/dnd"
+	if s.macChatLine(p) != "/dnd" {
+		t.Fatal("stale command text")
+	}
+	s.macPage.Store(&macPageRequest{page: &page{}})
+	if s.macShortcutKeys(true)[macChatStart] != "" || s.macChatLine(p) != "" {
+		t.Fatal("command over a tool")
+	}
+	s.macPage.Store(nil)
+	s.hotkeyCapture = true
+	if s.macChatLine(p) != "" {
+		t.Fatal("command during recording")
+	}
+	s.hotkeyCapture = false
+	s.overlaySettings.Commands[0].Hotkey = "Alt+Back"
+	if s.macChatLine(p) != "" || s.macChatLine(macPress{macChatStart, "Alt+Backspace"}) != "/dnd" {
+		t.Fatal("rebind")
+	}
+	s.overlaySettings.Commands[0].Hotkey = "F9"
+	if _, err := macBindings(s.overlaySettings); err != overlay.ErrSameHotkey {
+		t.Fatal("panel collision")
+	}
+	s.overlaySettings.Commands[0].Hotkey = "alt+E"
+	s.overlaySettings.Enabled = true
+	keys, err := macBindings(s.overlaySettings)
+	if err != overlay.ErrSameHotkey || keys[macChatStart] != "" || keys[macPrice] != "Alt+E" {
+		t.Fatal("price collision")
+	}
+	s.overlaySettings.ChatEnabled = false
+	if s.macChatLine(p) != "" || s.macShortcutKeys(true)[macChatStart] != "" {
+		t.Fatal("disabled command")
+	}
+}
+
+func TestMacChatRejectsUnsafeInput(t *testing.T) {
+	s := &AppService{meta: Meta{TestMode: true}}
+	if s.macChatTarget() != 0 || s.sendChatCommand("/hideout") {
+		t.Fatal("test output must never send a line to the game")
+	}
+	if s.sendChatCommand("/invite {last}") {
+		t.Fatal("no whisper yet")
+	}
+	for _, line := range []string{"", "  ", "/hideout\n/dnd", "\r/test", "@a\x00b"} {
+		if macSingleLine(line) {
+			t.Errorf("accepted %q", line)
+		}
+	}
+	if !macSingleLine("@Player Привет!") {
+		t.Fatal("valid line")
+	}
+}

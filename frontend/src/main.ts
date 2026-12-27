@@ -16,6 +16,7 @@ import LootBoxApp from './LootBoxApp.svelte'
 import CampaignBoxApp from './CampaignBoxApp.svelte'
 import SpeedrunBoxApp from './SpeedrunBoxApp.svelte'
 import BuildApp from './BuildApp.svelte'
+import { isMac } from './lib/platform'
 import { installWheelNumbers } from './lib/wheelNumbers'
 import { followUIZoom } from './lib/uiZoom'
 import { followUITheme } from './lib/uiTheme'
@@ -23,6 +24,7 @@ import { followPageLeave } from './lib/pageKeep'
 
 const view = new URLSearchParams(location.search).get('view')
 const target = document.getElementById('app')!
+if (isMac) target.classList.add('mac')
 followUITheme()
 if (view) followPageLeave(view)
 if (view === 'overlay') mount(OverlayApp, { target })

@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"poe2filter/internal/filter"
-	"poe2filter/internal/overlay"
 )
 
 // The game reads its item filter again only when told to. With the setting
@@ -39,21 +38,26 @@ func (s *AppService) loadingScreenOver() {
 	if due == 0 {
 		return
 	}
-	if !reloadStillDue(due, s.whispers.SessionStart()) || !s.eng.Config().ReloadInGame {
-		s.reloadDue.CompareAndSwap(due, 0)
-		return
-	}
 	go func() {
 		time.Sleep(reloadSettle)
-		// A game in the background is left alone; the next loading screen
-		// tries again.
-		if !overlay.IsGameWindow(overlay.ForegroundWindow()) {
-			return
-		}
-		if s.reloadDue.CompareAndSwap(due, 0) {
-			s.sendChatCommand(reloadFilterLine)
-		}
+		s.tryReload(due, s.sendChatCommand)
 	}()
+}
+
+func (s *AppService) tryReload(due int64, send func(string) bool) {
+	// A new write, a settings change or a new session can supersede this
+	// reload during the settling delay.
+	if due == 0 || !s.reloadDue.CompareAndSwap(due, 0) {
+		return
+	}
+	if !s.eng.Config().ReloadInGame || !reloadStillDue(due, s.whispers.SessionStart()) {
+		return
+	}
+	// The next loading screen can retry a blocked send. Never replace a
+	// newer write with the old one.
+	if !send(reloadFilterLine) {
+		s.reloadDue.CompareAndSwap(0, due)
+	}
 }
 
 // reloadStillDue tells whether a filter written at due (Unix nanoseconds)

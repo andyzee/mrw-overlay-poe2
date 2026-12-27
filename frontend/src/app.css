@@ -62,6 +62,25 @@ body {
   height: 100%;
 }
 
+/* Wails checks the exact event target's client rectangle. WKWebView
+   reports zero width for inline labels. Let their parent handle the drag
+   and leave buttons, menus and badges as independent targets. */
+#app.mac main > header,
+#app.mac .box.placing {
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+#app.mac main > header > :is(img, h1, strong, .league, .grow, .crumb, .save),
+#app.mac main > header > .brand > h1,
+#app.mac .box.placing > .line:not(.buttons) {
+  pointer-events: none;
+}
+
+#app.mac main > header > img {
+  -webkit-user-drag: none;
+}
+
 button,
 input,
 select {

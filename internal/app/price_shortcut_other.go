@@ -21,3 +21,6 @@ func validateMacBindings(old, next overlay.Settings) error { return nil }
 
 func (*AppService) beginMacPlacement(string) string { return PlaceNoGame }
 func (*AppService) finishMacPlacement(string, bool) {}
+
+func macInputReady() bool                   { return false }
+func (*AppService) postMacChat(string) bool { return false }

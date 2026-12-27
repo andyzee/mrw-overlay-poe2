@@ -3,6 +3,8 @@ package app
 import (
 	"testing"
 	"time"
+
+	"poe2filter/internal/engine"
 )
 
 // A filter written before the game started was read as it began; one
@@ -21,5 +23,45 @@ func TestReloadStillDue(t *testing.T) {
 		if got := reloadStillDue(written.UnixNano(), c.start); got != c.want {
 			t.Errorf("game started %v: due %v, want %v", c.start, got, c.want)
 		}
+	}
+}
+
+func TestFilterReloadAfterLoadingScreen(t *testing.T) {
+	s := &AppService{eng: engine.New(engine.Options{Dir: t.TempDir()})}
+	defer s.eng.Stop()
+	cfg := s.eng.Config()
+	cfg.ReloadInGame = true
+	s.filterWritten(cfg)
+	due := s.reloadDue.Load()
+	if due == 0 {
+		t.Fatal("write did not queue a reload")
+	}
+	s.tryReload(due, func(string) bool { return false })
+	if s.reloadDue.Load() != due {
+		t.Fatal("blocked reload should retry")
+	}
+	s.tryReload(due, func(string) bool { s.reloadDue.Store(due + 1); return false })
+	if s.reloadDue.Load() != due+1 {
+		t.Fatal("lost newer write")
+	}
+	var count int
+	send := func(text string) bool {
+		if text != "/reloaditemfilter" {
+			t.Errorf("unexpected line: %s", text)
+		}
+		count++
+		return true
+	}
+	s.tryReload(due, send)
+	s.tryReload(due+1, send)
+	s.tryReload(due+1, send)
+	if count != 1 || s.reloadDue.Load() != 0 {
+		t.Fatalf("sent %d, pending %d", count, s.reloadDue.Load())
+	}
+	s.filterWritten(cfg)
+	cfg.ReloadInGame = false
+	s.filterWritten(cfg)
+	if s.reloadDue.Load() != 0 {
+		t.Fatal("disabled reload stayed queued")
 	}
 }
