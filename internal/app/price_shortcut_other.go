@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"image"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -21,6 +22,12 @@ func validateMacBindings(old, next overlay.Settings) error { return nil }
 
 func (*AppService) beginMacPlacement(string) string { return PlaceNoGame }
 func (*AppService) finishMacPlacement(string, bool) {}
+
+func macScreenReady() bool { return false }
+func (s *AppService) showScan(pg *page, client image.Rectangle) {
+	showOver(pg, client)
+	giveFocusBack(pg)
+}
 
 func macInputReady() bool                   { return false }
 func (*AppService) postMacChat(string) bool { return false }

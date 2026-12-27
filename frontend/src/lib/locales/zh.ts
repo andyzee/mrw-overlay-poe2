@@ -172,6 +172,8 @@ export const zh: Record<string, string> = {
   'hk.macPriceCopy': '在 PoE 2 中將游標移至物品並按估價快捷鍵（Mac 上的 Alt 即 Option）。允許輔助使用權限即可自動複製，也可以先按 Control+C 手動複製。',
   'hk.macReady': '已允許輔助使用。',
   'hk.macAccess': '請在系統設定 → 隱私權與安全性 → 輔助使用中允許 MrW Overlay。從選單列結束 MrW 後再重新開啟。',
+  'hk.macScreenReady': '已允許錄製螢幕以掃描遊戲。',
+  'hk.macScreen': '按下掃描快捷鍵，然後在「系統設定 → 隱私權與安全性 → 螢幕與系統音訊錄製」中允許 MrW Overlay。如有需要，請重新啟動 MrW。只擷取遊戲視窗。',
   'hk.macLog': '請從選單列的 Choose game log… 選取 Client.txt，以便自動重新載入並使用 {last}。',
   'hk.macPriceScope': '僅當 Path of Exile 2 位於前景時，覆蓋層快捷鍵才會生效。',
   'hk.checkHint': "在遊戲中的物品上使用時，依物品屬性在市集搜尋並顯示價格。",

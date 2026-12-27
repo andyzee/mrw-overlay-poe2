@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -52,7 +53,7 @@ func (s *AppService) setupGameLanguages() {
 	// copied: its catalog (a download when missing or a day old) and lookup
 	// tables are made ready now, not on the first price check.
 	go func() {
-		loc := overlay.LocaleByLang(gameLanguage())
+		loc := overlay.LocaleByLang(s.gameLanguage())
 		if loc == nil {
 			return
 		}
@@ -107,8 +108,17 @@ func (s *AppService) searchLang(searchID string) string {
 // (Documents\My Games\Path of Exile 2\poe2_production_Config.ini, [LANGUAGE]
 // language=…); "" for English or when it cannot be read. Item text the game
 // copies says its language itself; this is for what is read off the screen.
-func gameLanguage() string {
-	dir := filter.GetPoE2GameDir()
+func (s *AppService) gameLanguage() string {
+	var dir string
+	if runtime.GOOS == "darwin" {
+		if selected := filter.SelectedDirectory(s.meta.DataDir); filepath.Base(selected) == "ItemFilters" && filepath.Base(filepath.Dir(selected)) == "Preferences" {
+			dir = filepath.Dir(selected)
+		} else if support, err := os.UserConfigDir(); err == nil {
+			dir = filepath.Join(support, "Steam", "steamapps", "common", "Path of Exile 2", "Preferences")
+		}
+	} else {
+		dir = filter.GetPoE2GameDir()
+	}
 	if dir == "" {
 		return ""
 	}
@@ -155,8 +165,8 @@ func gameLanguageCode(value string) string {
 
 // screenLocale is the game's language tables for reading the screen (nil for
 // English), with the recognizer set to that language.
-func screenLocale() *overlay.Locale {
-	loc := overlay.LocaleByLang(gameLanguage())
+func (s *AppService) screenLocale() *overlay.Locale {
+	loc := overlay.LocaleByLang(s.gameLanguage())
 	if loc == nil {
 		overlay.SetOCRLanguage("")
 		return nil

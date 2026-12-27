@@ -3,6 +3,7 @@ package app
 import (
 	"image"
 	"log"
+	"runtime"
 	"slices"
 	"time"
 
@@ -157,6 +158,9 @@ func (s *AppService) emitLootStatus() {
 // syncLootBox shows the loot box over the game while it is the active
 // window and the box is on, and hides it otherwise.
 func (s *AppService) syncLootBox() {
+	if runtime.GOOS == "darwin" {
+		return
+	}
 	defer s.syncGrip("loot")
 	w := s.lootBoxWindow
 	if w == nil || s.lootPlacing.Load() || s.boxMoving("loot") {
@@ -190,6 +194,9 @@ func (s *AppService) lootBoxRect(client image.Rectangle) image.Rectangle {
 
 // PlaceLootBox starts placing the loot box over the game.
 func (s *AppService) PlaceLootBox() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("loot")
+	}
 	w := s.lootBoxWindow
 	if w == nil {
 		return PlaceNoGame
@@ -213,6 +220,10 @@ func (s *AppService) PlaceLootBox() string {
 // FinishLootBoxPlace ends placing; with save, the box keeps the place it
 // was dragged to, as a share of the game's client area.
 func (s *AppService) FinishLootBoxPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("loot", save)
+		return
+	}
 	w := s.lootBoxWindow
 	if w == nil || !s.lootPlacing.Load() {
 		return

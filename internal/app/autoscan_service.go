@@ -6,6 +6,7 @@ import (
 	"log"
 	"maps"
 	"math"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -132,6 +133,12 @@ func (s *AppService) autoScanTick() time.Duration {
 	s.closeAfterLocked(false)
 	if !overlay.IsGameWindow(overlay.ForegroundWindow()) {
 		return autoPollSlow
+	}
+	if runtime.GOOS == "darwin" {
+		if s.meta.TestMode || s.macPage.Load() != nil || !macScreenReady() || !s.macScan.TryLock() {
+			return autoPollSlow
+		}
+		defer s.macScan.Unlock()
 	}
 	s.placeLoot()
 	if !s.lootLog.InRest() {

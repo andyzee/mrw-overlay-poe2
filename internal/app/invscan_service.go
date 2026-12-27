@@ -437,8 +437,7 @@ func (s *AppService) showInvScan(view InvScanView, client image.Rectangle) {
 		if !made && (!current || !s.stillInGame()) {
 			return // read again, or the game left, while the window was being made
 		}
-		showOver(s.invScanWindow, client)
-		giveFocusBack(s.invScanWindow)
+		s.showScan(s.invScanWindow, client)
 		go s.hideInvScanOnClick(seq)
 	})
 }

@@ -382,11 +382,31 @@ campaign zones and the timer appears for a tracked run. Press **Option+T**
 to toggle act splits. Change this shortcut under **Settings → Campaign**.
 
 Enable sales tracking and the earnings overlay in **Tracker → Sales** for
-session and league totals. Live sales require a linked account. All three
+session and league totals. Live sales require a linked account. These
 widgets let clicks through to the game and hide when you open a tool or
 switch apps. To move one, open Tracker over the game, select a position or
 use the placement button, drag the widget and save. Closing Tracker cancels
 an unfinished drag.
+
+For scans, enable the overlay, open the relevant panel in PoE 2 and use
+one of these shortcuts. **Alt** in the shortcut editor means **Option**.
+
+- **Option+I** reads inventory currency. Turn on manual or automatic scanning
+  in **Settings → Tracker** first. Automatic reads in town or the hideout use the game log.
+- **Option+U** reads a stash tab when stash scanning is enabled.
+- **Option+Q** reads Expedition rewards, the Well of Souls, Ritual favours
+  or a supported stash tab. **Option+Shift+Q** undoes a reward choice or
+  clears the current Ritual list. You can also bind a map reset shortcut.
+
+On first use, allow MrW Overlay in **System Settings → Privacy & Security →
+Screen & System Audio Recording** (Screen Recording on older macOS versions).
+Quit from the menu bar and reopen if needed. ScreenCaptureKit captures the
+foreground PoE 2 window. Vision reads text locally. With permission, price
+check can also try reading a gem tooltip or an Expedition row if copying
+returns no item. Inventory and experience reads may temporarily move the
+pointer. As on Windows, uncertain cells and experience crops can be saved
+in the app's local debug folder. Move the loot widget and Expedition strip
+from Tracker in the same way as the other widgets.
 
 Enable **Settings → Game commands** to send chat lines while PoE 2 is in
 front. The defaults are **F5** for `/hideout`, **F6** for `/dnd`, **F7** to
@@ -405,8 +425,8 @@ Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask
 for access again after rebuilding the locally signed app.
 
-Other in-game shortcuts, screen/OCR scanning, the bundled Windows
-Path of Building runtime and Windows Store/GitHub executable updates are unavailable. Some
+Controller input, the bundled Windows Path of Building runtime and
+Windows Store/GitHub executable updates are unavailable. Some
 shared settings pages still show controls for Windows integrations.
 
 ### macOS builds on GitHub Actions

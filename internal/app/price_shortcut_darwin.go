@@ -6,21 +6,6 @@ package app
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 
-static NSString *const gameBundleID = @"com.GGG.PathOfExile2";
-
-static bool gameRunning(void) {
-    @autoreleasepool {
-        return [NSRunningApplication runningApplicationsWithBundleIdentifier:gameBundleID].count > 0;
-    }
-}
-
-static pid_t frontGamePID(void) {
-	@autoreleasepool {
-		NSRunningApplication *app = [[NSWorkspace sharedWorkspace] frontmostApplication];
-		return [app.bundleIdentifier isEqualToString:gameBundleID] ? app.processIdentifier : 0;
-	}
-}
-
 // Save the desktop presentation before borrowing this window for a game Space.
 static char desktopPresentation;
 static void gamePresentation(void *handle, bool game) {
@@ -77,8 +62,8 @@ import (
 	"poe2filter/internal/overlay"
 )
 
-func macFrontGamePID() int      { return int(C.frontGamePID()) }
-func speedrunGameRunning() bool { return bool(C.gameRunning()) }
+func macFrontGamePID() int      { return int(overlay.ForegroundWindow()) }
+func speedrunGameRunning() bool { return overlay.MacGameRunning() }
 
 func macPointerScreen(app *application.App) *application.Screen {
 	if app == nil {
@@ -114,6 +99,11 @@ const (
 	macTracker
 	macHide
 	macSplits
+	macInventory
+	macStash
+	macExpedition
+	macUndo
+	macReset
 	macChatStart
 	macKeyCount = macChatStart + overlay.MaxChatCommands
 )
@@ -126,6 +116,14 @@ func macKeyList(cfg overlay.Settings) macShortcuts {
 	if cfg.Enabled {
 		keys[macPrice], keys[macMarket], keys[macCraft] = cfg.Hotkey, cfg.MarketHotkey, cfg.CraftHotkey
 		keys[macTracker], keys[macHide] = cfg.TrackerHotkey, cfg.HideHotkey
+		if cfg.InventoryScan != overlay.ScanOff {
+			keys[macInventory] = cfg.InventoryScanHotkey
+		}
+		if cfg.StashScan {
+			keys[macStash] = cfg.StashScanHotkey
+		}
+		keys[macExpedition] = cfg.ExpeditionHotkey
+		keys[macUndo], keys[macReset] = cfg.ExpeditionUndoHotkey, cfg.ExpeditionResetHotkey
 		if cfg.SpeedrunBox {
 			keys[macSplits] = cfg.SpeedrunHotkey
 		}
@@ -176,9 +174,12 @@ func (s *AppService) macShortcutKeys(gameActive bool) macShortcuts {
 		return macShortcuts{}
 	}
 	keys, _ := macBindings(s.overlaySettings)
+	if s.meta.TestMode {
+		clear(keys[macInventory:macChatStart])
+	}
 	if view := s.macPage.Load(); view != nil {
 		keys[macPrice], keys[macHide], keys[macSplits] = "", "", ""
-		clear(keys[macChatStart:])
+		clear(keys[macInventory:])
 		if view.page == s.settingsWindow {
 			return macShortcuts{macPanel: keys[macPanel]}
 		}
@@ -195,7 +196,7 @@ func (s *AppService) withInteractivePage(pg *page, show func()) {
 	}
 	application.InvokeSync(func() {
 		s.dismissMacPage()
-		if C.frontGamePID() == 0 {
+		if macFrontGamePID() == 0 {
 			s.pages.with(pg, func() {
 				application.InvokeSync(func() {
 					if s.macPage.Load() == nil {
@@ -211,7 +212,7 @@ func (s *AppService) withInteractivePage(pg *page, show func()) {
 		s.HideOverlay()
 		s.pages.with(pg, func() {
 			application.InvokeSync(func() {
-				if s.macPage.Load() != next || C.frontGamePID() == 0 {
+				if s.macPage.Load() != next || macFrontGamePID() == 0 {
 					return
 				}
 				C.gamePresentation(pg.NativeWindow(), true)
@@ -362,7 +363,11 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 					}
 				})
 			}
-			keys := s.macShortcutKeys(macFrontGamePID() != 0)
+			active := macFrontGamePID() != 0
+			keys := s.macShortcutKeys(active)
+			if keys[macExpedition] == "" && keys[macInventory] == "" && keys[macStash] == "" {
+				s.dismissMacScans()
+			}
 			if keys == wanted {
 				continue
 			}
@@ -375,6 +380,12 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 			wanted = keys
 		case p := <-press:
 			if bound[p.action] != p.key || !s.currentMacPress(p) {
+				continue
+			}
+			if p.action >= macInventory && p.action < macChatStart {
+				if pending == nil {
+					go s.macScanShortcut(p)
+				}
 				continue
 			}
 			if p.action >= macChatStart {
@@ -419,9 +430,12 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 			result := make(chan overlay.Snapshot, 1)
 			pending = result
 			go func() {
+				// Don't copy a different item while a scan temporarily moves the pointer.
+				s.macScan.Lock()
 				s.macInput.Lock()
 				if readCtx.Err() != nil {
 					s.macInput.Unlock()
+					s.macScan.Unlock()
 					return
 				}
 				// Only accept clipboard changes after acquiring the input lock.
@@ -434,8 +448,9 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 					raw, _ = s.app.Clipboard.Text()
 				}
 				s.macInput.Unlock()
+				s.macScan.Unlock()
 				if readCtx.Err() == nil {
-					result <- s.macPriceSnapshot(ctx, raw)
+					result <- s.macPriceSnapshot(readCtx, raw)
 				}
 			}()
 		case snap := <-pending:
@@ -491,16 +506,30 @@ func awaitMacItemCopy(ctx context.Context, changed func() bool, readText func() 
 }
 
 func (s *AppService) macPriceSnapshot(ctx context.Context, raw string) overlay.Snapshot {
-	if strings.TrimSpace(raw) == "" {
+	empty := strings.TrimSpace(raw) == ""
+	if empty && (s.meta.TestMode || s.app == nil || !macScreenReady() || macFrontGamePID() == 0) {
 		return overlay.Snapshot{Error: i18n.T("overlay.noCopy")}
 	}
 	catalog, err := s.overlayCatalog.Load(ctx)
 	if err != nil {
 		return overlay.Snapshot{Error: i18n.T("overlay.catalogFailed", err)}
 	}
+	var shown string
+	if empty {
+		if ctx.Err() != nil || s.macPage.Load() != nil || !s.macScan.TryLock() {
+			return overlay.Snapshot{Error: i18n.T("overlay.noCopy")}
+		}
+		defer s.macScan.Unlock()
+		var ok bool
+		raw, shown, ok = s.itemFromScreen(catalog)
+		if !ok {
+			return overlay.Snapshot{Error: i18n.T("overlay.noCopy")}
+		}
+	}
 	item, err := overlay.ParseItemWith(raw, catalog, overlay.ParseOptions{SignedIn: s.overlayClient.SignedIn()})
 	if err != nil {
 		return overlay.Snapshot{Error: i18n.T("overlay.notAnItem")}
 	}
+	setScreenName(&item, shown)
 	return overlay.Snapshot{Item: &item}
 }

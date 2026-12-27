@@ -1990,7 +1990,10 @@
                           {overlaySaveState === 'saving' ? t('save.saving') : overlaySaveState === 'saved' ? t('save.saved') : ''}
                         </span>
                       </div>
-                      {#if !isMac || section === 'priceCheck'}
+                      {#if isMac && (section === 'tracker' || section === 'expedition' || section === 'priceCheck')}
+                        <p class="desc hint" role="status">{t(meta?.macScreenReady ? 'hk.macScreenReady' : 'hk.macScreen')}</p>
+                      {/if}
+                      {#if !isMac || section === 'priceCheck' || section === 'tracker' || section === 'expedition'}
                         {#if isMac}{@render macInputStatus(false)}{/if}
                         <Toggle bind:checked={overlaySettings.enabled} label={t('overlay.enable')} hint={t(isMac ? 'hk.macPriceScope' : 'overlay.enableHint')} onchange={queueOverlaySave} />
                       {/if}

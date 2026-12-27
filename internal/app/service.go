@@ -61,12 +61,13 @@ type StyleOptions struct {
 
 // Meta is static information for the UI.
 type Meta struct {
-	Version       string `json:"version"`
-	DataDir       string `json:"dataDir"`
-	GameDir       string `json:"gameDir"`
-	MacInputReady bool   `json:"macInputReady,omitempty"`
-	MacLogReady   bool   `json:"macLogReady,omitempty"`
-	TestMode      bool   `json:"testMode"` // writing somewhere other than the game folder
+	Version        string `json:"version"`
+	DataDir        string `json:"dataDir"`
+	GameDir        string `json:"gameDir"`
+	MacInputReady  bool   `json:"macInputReady,omitempty"`
+	MacScreenReady bool   `json:"macScreenReady,omitempty"`
+	MacLogReady    bool   `json:"macLogReady,omitempty"`
+	TestMode       bool   `json:"testMode"` // writing somewhere other than the game folder
 	// MaxItemGroups is how many of their own groups a user may keep.
 	MaxItemGroups int `json:"maxItemGroups"`
 }
@@ -147,6 +148,7 @@ type AppService struct {
 	marketSnapshot *overlay.Snapshot
 	settingsWindow *page
 	macPage        atomic.Pointer[macPageRequest]
+	macScan        sync.Mutex // One scan at a time, including temporary pointer moves.
 	macInput       sync.Mutex // serialize chat input and hovered-item copy
 	overlayHotkey  string
 	rebindOverlay  func(old, next overlay.Settings) error
@@ -417,6 +419,7 @@ func (s *AppService) GetMeta() Meta {
 	if runtime.GOOS == "darwin" {
 		m.GameDir = filter.SelectedDirectory(m.DataDir)
 		m.MacInputReady = macInputReady()
+		m.MacScreenReady = macScreenReady()
 		path, _ := s.gameLog.Load().(string)
 		if info, err := os.Stat(path); err == nil {
 			m.MacLogReady = info.Mode().IsRegular()
