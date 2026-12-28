@@ -550,7 +550,7 @@
       open: [{ label: 'ov.openBuild', run: () => AppService.ShowBuild() }],
     },
     expedition: {
-      points: ['ovp.expedition.1', 'ovp.expedition.2', 'ovp.expedition.3', 'ovp.expedition.stash', 'ovp.expedition.4'],
+      points: ['ovp.expedition.1', 'ovp.expedition.2', 'ovp.expedition.3', isMac ? 'hk.macScanHint' : 'ovp.expedition.stash', 'ovp.expedition.4'],
       images: ['/hotkeys/expedition.jpg', '/hotkeys/well.jpg'],
       open: [{ label: 'ov.openTracker', run: () => AppService.ShowTracker() }],
     },
@@ -1338,7 +1338,7 @@
             {:else if !cfg.auto_update_enabled}
               <span>{t('meta.autoOff')}</span>
             {/if}
-            <span class="reload">{t(cfg.reload_in_game && (!isMac || (meta?.macInputReady && meta.macLogReady)) ? 'meta.reloadAuto' : 'meta.reload')}</span>
+            <span class="reload">{t(!isMac && cfg.reload_in_game ? 'meta.reloadAuto' : 'meta.reload')}</span>
           </div>
           {#if actionError}<p class="error">{actionError}</p>{/if}
         </section>
@@ -1992,6 +1992,7 @@
                       </div>
                       {#if isMac && (section === 'tracker' || section === 'expedition' || section === 'priceCheck')}
                         <p class="desc hint" role="status">{t(meta?.macScreenReady ? 'hk.macScreenReady' : 'hk.macScreen')}</p>
+                        {#if section === 'tracker'}<p class="desc hint">{t('hk.macLogUse')}</p>{/if}
                       {/if}
                       {#if !isMac || section === 'priceCheck' || section === 'tracker' || section === 'expedition'}
                         {#if isMac}{@render macInputStatus(false)}{/if}
@@ -2084,16 +2085,16 @@
                               options={[
                                 { value: 'off', label: t('invscan.mode.off') },
                                 { value: 'manual', label: t('invscan.mode.manual') },
-                                { value: 'auto', label: t('invscan.mode.auto') },
+                                ...(isMac ? [] : [{ value: 'auto', label: t('invscan.mode.auto') }]),
                               ]}
                             />
                           {/key}
                         </div>
                         <p class="desc hint">{t('invscan.modeHint')}</p>
-                        {#if overlaySettings.inventory_scan === 'auto'}<p class="desc hint">{t('invscan.autoHint')}</p><p class="desc warn">{t('invscan.autoWarn')}</p>{/if}
+                        {#if !isMac && overlaySettings.inventory_scan === 'auto'}<p class="desc hint">{t('invscan.autoHint')}</p><p class="desc warn">{t('invscan.autoWarn')}</p>{/if}
                         {#if overlaySettings.inventory_scan && overlaySettings.inventory_scan !== 'off'}
-                          {@render hkRow('inventory_scan_hotkey', 'invscan.hotkey', 'invscan.hotkeyHint')}
-                          <Toggle bind:checked={overlaySettings.loot_exp} label={t('invscan.readExp')} hint={t('invscan.readExpHint')} onchange={queueOverlaySave} />
+                          {@render hkRow('inventory_scan_hotkey', 'invscan.hotkey', isMac ? 'hk.macScanHint' : 'invscan.hotkeyHint')}
+                          <Toggle bind:checked={overlaySettings.loot_exp} label={t('invscan.readExp')} hint={t(isMac ? 'hk.macExpHint' : 'invscan.readExpHint')} onchange={queueOverlaySave} />
                           <Toggle bind:checked={overlaySettings.loot_gold} label={t('invscan.readGold')} hint={t('invscan.readGoldHint')} onchange={queueOverlaySave} />
                         {/if}
                       </section>
@@ -2101,7 +2102,7 @@
                         <h2>{t('stashscan.heading')}</h2>
                         <Toggle bind:checked={overlaySettings.stash_scan} label={t('stashscan.on')} hint={t('stashscan.onHint')} onchange={queueOverlaySave} />
                         {#if overlaySettings.stash_scan}
-                          {@render hkRow('stash_scan_hotkey', 'stashscan.hotkey', 'stashscan.hotkeyHint')}
+                          {@render hkRow('stash_scan_hotkey', 'stashscan.hotkey', isMac ? 'hk.macScanHint' : 'stashscan.hotkeyHint')}
                         {/if}
                       </section>
                     {/if}
@@ -2202,8 +2203,11 @@
                       />
                     {/if}
                     <Toggle bind:checked={cfg.notify_enabled} label={t('auto.notify')} onchange={() => queueSave(false)} />
-                    <Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />
-                    {#if cfg.reload_in_game}{@render macInputStatus(true)}{/if}
+                    {#if isMac}
+                      <p class="desc hint">{t('hk.macReload')}</p>
+                    {:else}
+                      <Toggle bind:checked={cfg.reload_in_game} label={t('auto.reload')} hint={t('auto.reloadHint')} onchange={() => queueSave(false)} />
+                    {/if}
                   </section>
 
                   {#if appUpdate?.status !== 'disabled'}
@@ -2418,7 +2422,7 @@
       </div>
     {/if}
   </main>
-  {#if scanAutoAsk}
+  {#if !isMac && scanAutoAsk}
     <ConfirmDialog
       warn
       title={t('invscan.autoConfirm')}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -327,7 +328,7 @@ func TestLegacyConfigMigration(t *testing.T) {
 	if !c.HideExalt || len(c.ItemGroups) != 1 || len(c.ItemGroups[0].Items) != 2 || c.AutoUpdateEnabled {
 		t.Errorf("user choices not kept: %+v", c)
 	}
-	if c.AutoUpdateHours != 1 || c.T5RareTier != TierOff || c.ExceptionalScan || !c.ReloadInGame {
+	if c.AutoUpdateHours != 1 || c.T5RareTier != TierOff || c.ExceptionalScan || c.ReloadInGame != (runtime.GOOS != "darwin") {
 		t.Errorf("new defaults: hours=%d t5=%d scan=%v reload=%v", c.AutoUpdateHours, c.T5RareTier, c.ExceptionalScan, c.ReloadInGame)
 	}
 	if err := c.Save(p); err != nil {

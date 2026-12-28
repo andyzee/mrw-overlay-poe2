@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -252,7 +253,7 @@ func DefaultConfig() Config {
 		AutoUpdateEnabled: true,
 		AutoUpdateHours:   4,
 		NotifyEnabled:     true,
-		ReloadInGame:      true,
+		ReloadInGame:      runtime.GOOS != "darwin",
 	}
 }
 
@@ -324,6 +325,9 @@ func LoadConfig(path string) Config {
 
 // Normalize clamps values into their valid ranges.
 func (c *Config) Normalize() {
+	if runtime.GOOS == "darwin" {
+		c.ReloadInGame = false
+	}
 	c.HiddenItems = normalizeHidden(c.HiddenItems)
 	normalizeExotic(&c.Exotic)
 	c.LegacyMinExalt, c.LegacyMinDivine, c.LegacyPreset, c.LegacyIntervalMn = 0, 0, "", 0

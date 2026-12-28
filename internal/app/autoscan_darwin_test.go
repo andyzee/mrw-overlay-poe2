@@ -1,37 +1,40 @@
 package app
 
 import (
-	"image"
+	"os"
+	"path/filepath"
 	"testing"
-	"time"
 
-	"poe2filter/internal/invscan"
+	"poe2filter/internal/filter"
+	"poe2filter/internal/overlay"
 )
 
-func TestMacInventoryResize(t *testing.T) {
-	var st autoScanState
-	// The same crop-relative coordinates are possible on an ultrawide
-	// display with the same height, even though the window has changed.
-	_, g := invscan.InventoryCrop(1920, 1080)
-	first := image.Rect(0, 0, 1920, 1080)
-	st.prepareFrame(first)
-	if st.settled(g) {
-		t.Fatal("one frame settled")
+func TestMacManualOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	for _, mode := range []string{overlay.ScanAuto, overlay.ScanArea, overlay.ScanManual, overlay.ScanOff} {
+		if err := os.WriteFile(path, []byte(`{"inventory_scan":"`+mode+`","inventory_scan_hotkey":"Alt+J"}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg := overlay.LoadSettings(path)
+		want := overlay.ScanManual
+		if mode == overlay.ScanOff {
+			want = overlay.ScanOff
+		}
+		if cfg.InventoryScan != want || cfg.InventoryScanHotkey != "Alt+J" {
+			t.Fatalf("%s became %s with %q", mode, cfg.InventoryScan, cfg.InventoryScanHotkey)
+		}
 	}
-	st.prepareFrame(first)
-	if !st.settled(g) {
-		t.Fatal("two identical frames did not settle")
+
+	s := &AppService{overlaySettings: overlay.Settings{Enabled: true, InventoryScan: overlay.ScanAuto}}
+	s.autoScan.gridSeen = true
+	s.autoScanTick()
+	if s.autoScan.gridSeen {
+		t.Fatal("stale automatic scan state survived a tick")
 	}
-	st.cell = 53
-	gold := int64(10)
-	st.gold, st.goldAt = &gold, time.Now()
-	st.last = map[string]int{"a": 1}
-	st.after = map[string]int{"a": 3}
-	st.prepareFrame(image.Rect(-2560, 0, 0, 1080))
-	if st.settled(g) || st.last != nil || st.cell != 0 || st.gold != nil || !st.goldAt.IsZero() {
-		t.Fatal("stale reads after changing displays")
-	}
-	if st.after["a"] != 3 || !st.settled(g) {
-		t.Fatal("lost the pending map or failed to settle again")
+
+	cfg := filter.Config{ReloadInGame: true}
+	cfg.Normalize()
+	if cfg.ReloadInGame {
+		t.Fatal("imported filter enabled automatic chat input")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -345,6 +346,10 @@ func (s *Settings) Normalize() {
 	s.ExpeditionResetHotkey = strings.TrimSpace(s.ExpeditionResetHotkey)
 	if !slices.Contains(InventoryScanModes, s.InventoryScan) {
 		s.InventoryScan = ScanOff
+	}
+	// Older Mac profiles could opt into background reads. Keep their shortcut.
+	if runtime.GOOS == "darwin" && (s.InventoryScan == ScanAuto || s.InventoryScan == ScanArea) {
+		s.InventoryScan = ScanManual
 	}
 	s.InventoryScanHotkey = strings.TrimSpace(s.InventoryScanHotkey)
 	if strings.EqualFold(s.InventoryScanHotkey, "Alt+I") && (s.uses("Alt+I") || slices.ContainsFunc([]string{s.ExpeditionHotkey, s.TrackerHotkey, s.ExpeditionUndoHotkey, s.ExpeditionResetHotkey}, func(k string) bool { return strings.EqualFold(k, "Alt+I") })) {

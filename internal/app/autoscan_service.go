@@ -99,19 +99,6 @@ type autoScanState struct {
 	// opens and a frame of it moving cuts every cell off its numbers.
 	grid     invscan.Grid
 	gridSeen bool
-	frame    image.Rectangle
-}
-
-// A resized or moved Mac window can produce the same crop-relative grid.
-// Require two fresh frames and drop pixel-dependent reads, keeping map totals.
-func (st *autoScanState) prepareFrame(client image.Rectangle) {
-	if client == st.frame {
-		return
-	}
-	st.frame = client
-	st.gridSeen = false
-	st.cache, st.cell = invscan.GridCache{}, 0
-	st.last, st.gold, st.goldAt = nil, nil, time.Time{}
 }
 
 // settled tells whether g stands where the last frame's grid stood, and
@@ -139,19 +126,13 @@ func (s *AppService) autoScanTick() time.Duration {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	mode, enabled := s.invScanMode()
-	if !enabled || mode != overlay.ScanAuto {
+	if runtime.GOOS == "darwin" || !enabled || mode != overlay.ScanAuto {
 		st.reset()
 		return autoPollSlow
 	}
 	s.closeAfterLocked(false)
 	if !overlay.IsGameWindow(overlay.ForegroundWindow()) {
 		return autoPollSlow
-	}
-	if runtime.GOOS == "darwin" {
-		if s.meta.TestMode || s.macPage.Load() != nil || !macScreenReady() || !s.macScan.TryLock() {
-			return autoPollSlow
-		}
-		defer s.macScan.Unlock()
 	}
 	s.placeLoot()
 	if !s.lootLog.InRest() {
@@ -173,9 +154,6 @@ func (s *AppService) autoScanTick() time.Duration {
 	client, ok := overlay.GameClient()
 	if !ok {
 		return wait
-	}
-	if runtime.GOOS == "darwin" {
-		st.prepareFrame(client)
 	}
 	area, local := invscan.InventoryCrop(client.Dx(), client.Dy())
 	area = area.Add(client.Min)

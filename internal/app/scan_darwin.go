@@ -48,6 +48,7 @@ func (s *AppService) macScanShortcut(p macPress) {
 		return
 	}
 	s.HideOverlay()
+	defer overlay.BeginMacScan()()
 	switch p.action {
 	case macInventory:
 		s.captureInventory()

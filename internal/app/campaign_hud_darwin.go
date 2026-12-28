@@ -52,7 +52,6 @@ func (s *AppService) startMacGameTools(ctx context.Context) {
 	}
 	if !s.meta.TestMode {
 		s.loadInvScanIcons()
-		go s.autoScanLoop(ctx)
 	}
 	go s.watchMacGameShortcuts(ctx)
 	go s.watchMacCampaignHUD(ctx)
