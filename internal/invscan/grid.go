@@ -95,11 +95,10 @@ func Align(pic Img, guess Grid) Grid {
 // far stronger edge than the panel's line, but lies elsewhere in each cell.
 const lineCap = 40
 
-func alignAxis(pic Img, g Grid, across bool) (cell, start float64) {
-	lines, start0 := g.Cols+1, g.X
+// axisEdges measures the evidence for a divider at each pixel along an axis.
+func axisEdges(pic Img, g Grid, across bool) []float64 {
 	n, far0, span := pic.W, g.Y, float64(g.Rows)*g.Cell
 	if !across {
-		lines, start0 = g.Rows+1, g.Y
 		n, far0, span = pic.H, g.X, float64(g.Cols)*g.Cell
 	}
 	at := func(p, q int) float64 { // p along the axis, q across it
@@ -141,7 +140,16 @@ func alignAxis(pic Img, g Grid, across bool) (cell, start float64) {
 	}
 	// Peaked around each line, so that the nearer a candidate's lines lie
 	// to the real ones, the more it gathers.
-	edge = boxBlur(boxBlur(edge, 1), 1)
+	return boxBlur(boxBlur(edge, 1), 1)
+}
+
+func alignAxis(pic Img, g Grid, across bool) (cell, start float64) {
+	edge := axisEdges(pic, g, across)
+	n := len(edge)
+	lines, start0 := g.Cols+1, g.X
+	if !across {
+		lines, start0 = g.Rows+1, g.Y
+	}
 	best := math.Inf(-1)
 	cell, start = g.Cell, start0
 	for c := g.Cell * 0.96; c <= g.Cell*1.04; c += 0.05 {
