@@ -3,6 +3,7 @@ package app
 import (
 	"image"
 	"log"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -175,6 +176,9 @@ func expeditionStripSize(names int) (w, h int) {
 // while it is the active window, the box is switched on and the league has a
 // choice, and hides it otherwise.
 func (s *AppService) syncExpeditionStrip() {
+	if runtime.GOOS == "darwin" {
+		return
+	}
 	defer s.syncGrip("expedition")
 	w := s.expeditionStripWindow
 	if w == nil || s.expeditionPlacing.Load() || s.boxMoving("expedition") {
@@ -243,6 +247,9 @@ func (s *AppService) expeditionStripRect(client image.Rectangle) image.Rectangle
 
 // PlaceExpeditionStrip starts placing the Expedition box over the game.
 func (s *AppService) PlaceExpeditionStrip() string {
+	if runtime.GOOS == "darwin" {
+		return s.beginMacPlacement("expedition")
+	}
 	w := s.expeditionStripWindow
 	if w == nil {
 		return PlaceNoGame
@@ -266,6 +273,10 @@ func (s *AppService) PlaceExpeditionStrip() string {
 // FinishExpeditionPlace ends placing; with save, the box keeps the place it
 // was dragged to, as a share of the game's client area.
 func (s *AppService) FinishExpeditionPlace(save bool) {
+	if runtime.GOOS == "darwin" {
+		s.finishMacPlacement("expedition", save)
+		return
+	}
 	w := s.expeditionStripWindow
 	if w == nil || !s.expeditionPlacing.Load() {
 		return

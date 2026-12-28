@@ -251,8 +251,7 @@ func (s *AppService) captureExpedition() {
 		if !current {
 			return // hidden, or read again, while the window was being made
 		}
-		showOver(s.expeditionWindow, client)
-		giveFocusBack(s.expeditionWindow)
+		s.showScan(s.expeditionWindow, client)
 		go s.hideExpeditionOnClick(view.Seq)
 	})
 }
@@ -343,7 +342,7 @@ func (s *AppService) readExpedition(last func() bool) (view ExpeditionView, clie
 			}
 		}
 	}
-	loc := screenLocale()
+	loc := s.screenLocale()
 	if loc != nil {
 		// Local names, and the English ones the game shows while Alt is held.
 		names = append(loc.NamesFor(names), names...)

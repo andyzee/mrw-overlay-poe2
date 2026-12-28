@@ -6,6 +6,7 @@ import (
 	"log"
 	"maps"
 	"math"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -98,6 +99,19 @@ type autoScanState struct {
 	// opens and a frame of it moving cuts every cell off its numbers.
 	grid     invscan.Grid
 	gridSeen bool
+	frame    image.Rectangle
+}
+
+// A resized or moved Mac window can produce the same crop-relative grid.
+// Require two fresh frames and drop pixel-dependent reads, keeping map totals.
+func (st *autoScanState) prepareFrame(client image.Rectangle) {
+	if client == st.frame {
+		return
+	}
+	st.frame = client
+	st.gridSeen = false
+	st.cache, st.cell = invscan.GridCache{}, 0
+	st.last, st.gold, st.goldAt = nil, nil, time.Time{}
 }
 
 // settled tells whether g stands where the last frame's grid stood, and
@@ -133,6 +147,12 @@ func (s *AppService) autoScanTick() time.Duration {
 	if !overlay.IsGameWindow(overlay.ForegroundWindow()) {
 		return autoPollSlow
 	}
+	if runtime.GOOS == "darwin" {
+		if s.meta.TestMode || s.macPage.Load() != nil || !macScreenReady() || !s.macScan.TryLock() {
+			return autoPollSlow
+		}
+		defer s.macScan.Unlock()
+	}
 	s.placeLoot()
 	if !s.lootLog.InRest() {
 		st.last = nil
@@ -154,13 +174,13 @@ func (s *AppService) autoScanTick() time.Duration {
 	if !ok {
 		return wait
 	}
-	guess := invscan.InventoryGuess(client.Dx(), client.Dy())
-	margin := guess.Cell * 0.3
-	area := image.Rect(
-		client.Min.X+int(guess.X-margin), client.Min.Y+int(guess.Y-margin),
-		client.Min.X+int(guess.X+float64(guess.Cols)*guess.Cell+margin), client.Min.Y+int(guess.Y+float64(guess.Rows)*guess.Cell+margin))
+	if runtime.GOOS == "darwin" {
+		st.prepareFrame(client)
+	}
+	area, local := invscan.InventoryCrop(client.Dx(), client.Dy())
+	area = area.Add(client.Min)
 	cx, cy, _ := overlay.CursorPosition()
-	panelLeft := client.Min.X + int(guess.X-0.05*float64(client.Dy()))
+	panelLeft := client.Min.X + int(invscan.InventoryGuess(client.Dx(), client.Dy()).X-0.05*float64(client.Dy()))
 	overPanel := image.Pt(cx, cy).In(image.Rect(panelLeft, client.Min.Y, client.Max.X, client.Max.Y))
 	readExp, readGold := s.readoutsOn()
 	// Base reads keep to a panel without tooltips; the gold under it is read
@@ -176,10 +196,8 @@ func (s *AppService) autoScanTick() time.Duration {
 		return wait
 	}
 	pic := invscan.FromImage(img, img.Bounds())
-	local := guess
-	local.X, local.Y = margin, margin
-	g := invscan.Align(pic, local)
-	if !invscan.Shown(pic, g) {
+	g, shown := invscan.FindInventory(pic, local)
+	if !shown {
 		st.last, st.gridSeen = nil, false
 		return wait
 	}

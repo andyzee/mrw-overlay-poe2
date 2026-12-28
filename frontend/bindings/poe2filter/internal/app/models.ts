@@ -702,6 +702,7 @@ export interface Meta {
     "dataDir": string;
     "gameDir": string;
     "macInputReady"?: boolean;
+    "macScreenReady"?: boolean;
     "macLogReady"?: boolean;
 
     /**

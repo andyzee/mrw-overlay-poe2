@@ -5,6 +5,7 @@ import (
 	"image"
 	"log"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -221,12 +222,22 @@ func (s *AppService) captureInventory() {
 		s.showInvScan(view, client)
 		return
 	}
-	pic := invscan.FromImage(img, img.Bounds())
-	g := invscan.Align(pic, guess)
-	if !invscan.Shown(pic, g) {
+	area := img.Bounds()
+	if runtime.GOOS == "darwin" {
+		if area.Size() != client.Size() {
+			return
+		}
+		area, guess = invscan.InventoryCrop(client.Dx(), client.Dy())
+	}
+	pic := invscan.FromImage(img, area)
+	g, shown := invscan.FindInventory(pic, guess)
+	if !shown {
 		view.Message = "closed"
 		s.showInvScan(view, client)
 		return
+	}
+	if runtime.GOOS == "darwin" {
+		view.Right = float64(area.Min.X) + g.X - 0.05*float64(client.Dy())
 	}
 	if int(g.Cell+0.5) != int(guess.Cell+0.5) {
 		if mm := s.invScanMatcher(int(g.Cell + 0.5)); mm != nil {
@@ -240,7 +251,7 @@ func (s *AppService) captureInventory() {
 		read = s.expOf(img, client.Dx(), client.Dy())
 	}
 	if readGold {
-		if read.gold = goldOf(img, invscan.GoldRect(g), client.Dy()); read.gold == nil {
+		if read.gold = goldOf(img, invscan.GoldRect(g).Add(area.Min), client.Dy()); read.gold == nil {
 			log.Print("inventory scan: gold not read")
 		}
 	}
@@ -437,8 +448,7 @@ func (s *AppService) showInvScan(view InvScanView, client image.Rectangle) {
 		if !made && (!current || !s.stillInGame()) {
 			return // read again, or the game left, while the window was being made
 		}
-		showOver(s.invScanWindow, client)
-		giveFocusBack(s.invScanWindow)
+		s.showScan(s.invScanWindow, client)
 		go s.hideInvScanOnClick(seq)
 	})
 }

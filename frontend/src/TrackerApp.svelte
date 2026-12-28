@@ -525,6 +525,9 @@
                 <button class="primary" onclick={() => AppService.FinishLootBoxPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishLootBoxPlace(false)}>{t('tracker.placeCancel')}</button>
               {:else}
+                {#if isMac && settings}
+                  <HudPosition value={settings.loot_corner} save={(corner) => saveSettings((s) => { s.loot_corner = corner })} />
+                {/if}
                 <button onclick={placeLoot}>{t('tracker.place')}</button>
                 {#if lootPlaceError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
               {/if}
@@ -737,6 +740,9 @@
                 <button class="primary" onclick={() => AppService.FinishExpeditionPlace(true)}>{t('tracker.placeSave')}</button>
                 <button onclick={() => AppService.FinishExpeditionPlace(false)}>{t('tracker.placeCancel')}</button>
               {:else}
+                {#if isMac && settings}
+                  <HudPosition value={settings.expedition_corner} save={(corner) => saveSettings((s) => { s.expedition_corner = corner })} />
+                {/if}
                 <button onclick={placeExpedition}>{t('tracker.place')}</button>
                 {#if expPlaceError === 'noGame'}<span class="muted small">{t('tracker.placeNoGame')}</span>{/if}
               {/if}

@@ -586,7 +586,7 @@ func (s *AppService) captureItem(mode string, pad bool) {
 		// the screen instead of pressing the keys again.
 		text, ok := "", false
 		if err == nil {
-			text, shown, ok = itemFromScreen(catalog)
+			text, shown, ok = s.itemFromScreen(catalog)
 		}
 		if !ok {
 			log.Printf("overlay: the game copied no item (focus moved to it: %t, in front: %t)", switched, inFront)
@@ -606,6 +606,11 @@ func (s *AppService) captureItem(mode string, pad bool) {
 		show(overlay.Snapshot{Error: i18n.T("overlay.notAnItem")})
 		return
 	}
+	setScreenName(&item, shown)
+	show(overlay.Snapshot{Item: &item})
+}
+
+func setScreenName(item *overlay.Item, shown string) {
 	if shown != "" {
 		// Read off the screen in the game's language: shown as the game
 		// writes it.
@@ -615,7 +620,6 @@ func (s *AppService) captureItem(mode string, pad bool) {
 			item.DisplayBase = shown
 		}
 	}
-	show(overlay.Snapshot{Item: &item})
 }
 
 // copiedItem is the item text the game puts on the clipboard after the
@@ -642,11 +646,11 @@ func (s *AppService) copiedItem(before uint32, wait time.Duration) string {
 	return text
 }
 
-// itemFromScreen reads the item under the cursor with Windows' text
+// itemFromScreen reads the item under the cursor with the system text
 // recognizer, a gem tooltip or an Expedition reward row, and returns it as
 // copied item text, with the name as the game showed it when that was
 // not English.
-func itemFromScreen(catalog overlay.Catalog) (text, shown string, ok bool) {
+func (s *AppService) itemFromScreen(catalog overlay.Catalog) (text, shown string, ok bool) {
 	var gems, currencies []string
 	for _, group := range catalog.Items {
 		for _, entry := range group.Entries {
@@ -661,7 +665,7 @@ func itemFromScreen(catalog overlay.Catalog) (text, shown string, ok bool) {
 	if len(gems) == 0 && len(currencies) == 0 {
 		return "", "", false
 	}
-	loc := screenLocale()
+	loc := s.screenLocale()
 	lines, x, y, err := overlay.ReadGameText()
 	if err != nil {
 		log.Printf("overlay: screen text: %v", err)

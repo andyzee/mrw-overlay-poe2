@@ -127,7 +127,7 @@ func TestMacGameShortcuts(t *testing.T) {
 	check(false, macShortcuts{})
 	check(true, macShortcuts{macPanel: "F9"})
 	s.overlaySettings.Enabled = true
-	all := macShortcuts{macPanel: "F9", macPrice: "Alt+E", macMarket: "Alt+M", macCraft: "Alt+F", macTracker: "Alt+K", macHide: "Alt+H"}
+	all := macShortcuts{macPanel: "F9", macPrice: "Alt+E", macMarket: "Alt+M", macCraft: "Alt+F", macTracker: "Alt+K", macHide: "Alt+H", macExpedition: "Alt+Q", macUndo: "Alt+Shift+Q"}
 	check(true, all)
 	s.overlaySettings.SpeedrunBox = true
 	all[macSplits] = "Alt+T"
@@ -248,5 +248,68 @@ func TestMacChatRejectsUnsafeInput(t *testing.T) {
 	}
 	if !macSingleLine("@Player Привет!") {
 		t.Fatal("valid line")
+	}
+}
+
+func TestMacScanBindings(t *testing.T) {
+	cfg := overlay.DefaultSettings()
+	cfg.Enabled = true
+	s := &AppService{overlaySettings: cfg}
+	keys := s.macShortcutKeys(true)
+	if keys[macInventory] != "" || keys[macStash] != "" || keys[macExpedition] != "Alt+Q" || keys[macUndo] != "Alt+Shift+Q" {
+		t.Fatal("default scan bindings", keys)
+	}
+	s.overlaySettings.StashScan = true
+	s.overlaySettings.ExpeditionResetHotkey = "Alt+R"
+	for _, mode := range []string{overlay.ScanManual, overlay.ScanAuto, overlay.ScanArea} {
+		s.overlaySettings.InventoryScan = mode
+		keys = s.macShortcutKeys(true)
+		if keys[macInventory] != "Alt+I" || keys[macStash] != "Alt+U" || keys[macReset] != "Alt+R" {
+			t.Fatal(mode, keys)
+		}
+	}
+	checkOff := func(active bool) {
+		t.Helper()
+		bindings := s.macShortcutKeys(active)
+		for _, k := range bindings[macInventory:macChatStart] {
+			if k != "" {
+				t.Fatalf("unexpected scan binding %q", k)
+			}
+		}
+	}
+	checkOff(false)
+	s.macPage.Store(&macPageRequest{page: &page{}})
+	checkOff(true)
+	s.macPage.Store(nil)
+	s.meta.TestMode = true
+	checkOff(true)
+	s.meta.TestMode = false
+	s.hotkeyCapture = true
+	checkOff(true)
+	s.hotkeyCapture = false
+	s.overlaySettings.StashScanHotkey = cfg.Hotkey
+	if _, err := macBindings(s.overlaySettings); err != overlay.ErrSameHotkey {
+		t.Fatalf("price conflict: %v", err)
+	}
+	s.overlaySettings.Enabled = false
+	checkOff(true)
+}
+
+func TestMacScanLanguage(t *testing.T) {
+	dir := t.TempDir()
+	preferences := filepath.Join(dir, "Game", "Preferences")
+	filters := filepath.Join(preferences, "ItemFilters")
+	if err := os.MkdirAll(filters, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "filter-directory"), []byte(filters), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(preferences, "poe2_production_Config.ini"), []byte("[LANGUAGE]\r\nlanguage=ru\r\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	s := &AppService{meta: Meta{DataDir: dir}}
+	if got := s.gameLanguage(); got != "ru" {
+		t.Fatalf("configured language = %q", got)
 	}
 }

@@ -42,6 +42,7 @@
   const size = $derived(Math.max(12, (view?.scale || 1) * 22 / dpr))
   const messages: Record<string, string> = {
     loading: 'invscan.loading',
+    screenAccess: 'hk.macScreen',
     closed: 'invscan.closed',
     button: 'invscan.button',
     error: 'invscan.error',

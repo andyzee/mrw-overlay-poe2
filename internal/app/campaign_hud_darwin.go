@@ -7,27 +7,6 @@ package app
 
 // WindowServer supplies desktop coordinates in logical points, with the
 // primary display's upper-left corner as the origin. No image is requested.
-static CGRect gameWindowBounds(pid_t pid) {
-    @autoreleasepool {
-        CGRect best = CGRectZero;
-        CFArrayRef rows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly |
-            kCGWindowListExcludeDesktopElements, kCGNullWindowID);
-        if (!rows) return best;
-        for (NSDictionary *row in (NSArray *)rows) {
-            if ([row[(id)kCGWindowOwnerPID] intValue] != pid ||
-                [row[(id)kCGWindowLayer] intValue] != 0 ||
-                [row[(id)kCGWindowAlpha] doubleValue] == 0) continue;
-            CGRect r;
-            if (CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)row[(id)kCGWindowBounds], &r) &&
-                r.size.width * r.size.height > best.size.width * best.size.height) best = r;
-        }
-        CFRelease(rows);
-        return best;
-    }
-}
-
-// AppKit uses the opposite vertical axis. Set the whole frame in one step
-// so resizes and switches between displays keep the same top-left anchor.
 static void placeHUD(void *handle, int x, int y, int width, int height) {
     NSWindow *w = (NSWindow *)handle;
     NSScreen *primary = [[NSScreen screens] firstObject];
@@ -59,6 +38,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"poe2filter/internal/campaign"
+	"poe2filter/internal/expeditionhistory"
 	"poe2filter/internal/filter"
 	"poe2filter/internal/overlay"
 )
@@ -69,6 +49,10 @@ func (s *AppService) startMacGameTools(ctx context.Context) {
 		s.gameLog.Store(path)
 		s.whispers.Follow(path)
 		s.placeCampaign()
+	}
+	if !s.meta.TestMode {
+		s.loadInvScanIcons()
+		go s.autoScanLoop(ctx)
 	}
 	go s.watchMacGameShortcuts(ctx)
 	go s.watchMacCampaignHUD(ctx)
@@ -105,7 +89,7 @@ func macGameBounds(pid int) image.Rectangle {
 	if pid == 0 {
 		return image.Rectangle{}
 	}
-	return macRect(C.gameWindowBounds(C.pid_t(pid)))
+	return overlay.MacWindowBounds(pid)
 }
 
 // Geometry, CSS sizes and AppKit frames are all in points even on Retina.
@@ -116,13 +100,22 @@ func (s *AppService) macHUDRect(box string, client image.Rectangle, cfg overlay.
 		r = boxRect(client, cfg.CampaignCorner, cfg.CampaignX, cfg.CampaignY, 1, campaignBoxWidth, s.boxHeight(box))
 	case "speedrun":
 		r = boxRect(client, cfg.SpeedrunCorner, cfg.SpeedrunX, cfg.SpeedrunY, 1, speedrunBoxWidth, s.boxHeight(box))
+	case "loot":
+		r = boxRect(client, cfg.LootCorner, cfg.LootX, cfg.LootY, 1, lootBoxWidth, lootBoxFrame+lootBoxLines(cfg.LootBoxFields)*lootBoxLine)
+	case "expedition":
+		names := 0
+		if cfg.ExpeditionStripNames && !s.expeditionPlacing.Load() {
+			names = expeditionhistory.Open(s.expeditionLog.Entries(s.overlayClient.League())).Maps
+		}
+		w, h := expeditionStripSize(names)
+		r = boxRect(client, cfg.ExpeditionCorner, cfg.ExpeditionX, cfg.ExpeditionY, 1, w, h)
 	case "earnings":
 		r = earningsRect(client, cfg.EarningsCorner, cfg.EarningsX, cfg.EarningsY, 1)
 	}
 	return r.Intersect(client)
 }
 
-var macBoxes = [...]string{"campaign", "speedrun", "earnings"}
+var macBoxes = [...]string{"campaign", "speedrun", "earnings", "loot", "expedition"}
 
 // A fresh foreground check at presentation time also handles a game switch
 // while a lazy WebView is being created. Loading never opens a box by itself.
@@ -138,7 +131,7 @@ func (s *AppService) watchMacCampaignHUD(ctx context.Context) {
 		}
 		cfg := s.GetOverlaySettings()
 		var pid int
-		var known, timed, sales bool
+		var known, timed, sales, loot, expedition bool
 		if s.macPage.Load() == nil {
 			if cfg.Enabled && cfg.CampaignBox {
 				if id, _ := s.campaignArea.Load().(string); id != "" {
@@ -147,7 +140,9 @@ func (s *AppService) watchMacCampaignHUD(ctx context.Context) {
 			}
 			timed = cfg.Enabled && cfg.SpeedrunBox && s.speedrunShowing()
 			sales = cfg.TradeHistory && cfg.EarningsOverlay
-			if known || timed || sales {
+			loot = s.lootBoxOn()
+			expedition = s.expeditionStripOn() && len(s.expeditionLog.Entries(s.overlayClient.League())) > 0
+			if known || timed || sales || loot || expedition {
 				pid = macFrontGamePID()
 			}
 		}
@@ -157,23 +152,50 @@ func (s *AppService) watchMacCampaignHUD(ctx context.Context) {
 		}
 		application.InvokeSync(func() {
 			active := !client.Empty() && macFrontGamePID() == pid && s.macPage.Load() == nil
-			for i, show := range [...]bool{known, timed, sales} {
+			for i, show := range [...]bool{known, timed, sales, loot, expedition} {
 				box := macBoxes[i]
 				pg, placing := s.boxWindow(box)
-				if placing {
-					up[i] = false
+				dragging := false
+				if up[i] {
+					dragging = s.readMacGrip(pg, box)
+				}
+				if placing || !active || !show {
+					if up[i] {
+						overlay.HideMacGrip(pg.NativeWindow())
+						if !placing {
+							pg.Hide()
+						}
+						up[i] = false
+					}
 					continue
 				}
-				if active && show && s.pages.open(pg, nil) {
-					placeMacHUD(pg, s.macHUDRect(box, client, cfg))
+				if !dragging && s.pages.open(pg, nil) {
+					r := s.macHUDRect(box, client, s.GetOverlaySettings())
+					placeMacHUD(pg, r)
+					overlay.ShowMacGrip(pg.NativeWindow(), macGripRect(client, r), client)
 					up[i] = true
-				} else if up[i] {
-					pg.Hide()
-					up[i] = false
 				}
 			}
 		})
 	}
+}
+
+// Keep the Windows corner preference, with extra hit padding in points.
+func macGripRect(client, r image.Rectangle) image.Rectangle {
+	return clampMacHUD(sizedGripRect(client, r, 24, 18, gripGap), client)
+}
+
+// A drag owns the frame until mouse-up. Save it before the next layout
+// (or before hiding the widget) so a refresh cannot undo a finished drag.
+func (s *AppService) readMacGrip(pg *page, box string) bool {
+	dragging, client := overlay.ReadMacGrip(pg.NativeWindow())
+	if !client.Empty() {
+		if r := macRect(C.hudFrame(pg.NativeWindow())); !r.Empty() {
+			s.saveBoxPosition(box, clampMacHUD(r, client), client)
+			s.trackerWindow.tell("hud-position", box)
+		}
+	}
+	return dragging
 }
 
 func placeMacHUD(pg *page, r image.Rectangle) {
@@ -182,6 +204,10 @@ func placeMacHUD(pg *page, r image.Rectangle) {
 
 func (s *AppService) macPlacement(box string) (*atomic.Bool, func()) {
 	switch box {
+	case "loot":
+		return &s.lootPlacing, s.emitLootStatus
+	case "expedition":
+		return &s.expeditionPlacing, s.expeditionChanged
 	case "campaign":
 		return &s.campaignPlacing, s.campaignChanged
 	case "speedrun":
@@ -209,6 +235,8 @@ func (s *AppService) beginMacPlacement(box string) string {
 				if !placing.Load() || s.macPage.Load() != view || macFrontGamePID() == 0 {
 					return
 				}
+				s.readMacGrip(pg, box)
+				overlay.HideMacGrip(pg.NativeWindow())
 				pg.SetIgnoreMouseEvents(false)
 				placeMacHUD(pg, s.macHUDRect(box, client, s.GetOverlaySettings()))
 			})

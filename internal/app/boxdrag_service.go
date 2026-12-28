@@ -221,7 +221,10 @@ func (s *AppService) saveBoxPosition(box string, r, client image.Rectangle) {
 // top-right corner, or, with no room above, right of it (left of the box
 // when that is off the game too).
 func gripRect(client, r image.Rectangle, dpi float64) image.Rectangle {
-	w, h, gap := int(overlay.GripWidth*dpi), int(overlay.GripHeight*dpi), int(gripGap*dpi)
+	return sizedGripRect(client, r, int(overlay.GripWidth*dpi), int(overlay.GripHeight*dpi), int(gripGap*dpi))
+}
+
+func sizedGripRect(client, r image.Rectangle, w, h, gap int) image.Rectangle {
 	g := image.Rect(r.Max.X-w, r.Min.Y-gap-h, r.Max.X, r.Min.Y-gap)
 	if g.Min.Y >= client.Min.Y {
 		return g

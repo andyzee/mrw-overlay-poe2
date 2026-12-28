@@ -175,6 +175,8 @@ export const en: Record<string, string> = {
   'hk.macPriceCopy': 'Hover an item in PoE 2 and press the price-check shortcut (Alt is Option on Mac). Allow Accessibility for automatic copying, or copy with Control+C first.',
   'hk.macReady': 'Accessibility access is enabled.',
   'hk.macAccess': 'Allow MrW Overlay in System Settings → Privacy & Security → Accessibility. Quit MrW from the menu bar and reopen it.',
+  'hk.macScreenReady': 'Screen recording is enabled for game scans.',
+  'hk.macScreen': 'For scans, use a scan shortcut and allow MrW Overlay in System Settings → Privacy & Security → Screen & System Audio Recording. Quit and reopen MrW if needed. Only the game window is captured.',
   'hk.macLog': 'For automatic reload and {last}, select Client.txt from the menu bar with Choose game log…',
   'hk.macPriceScope': 'Overlay shortcuts are active while Path of Exile 2 is in front.',
   'hk.checkHint': "Over an item in game, searches the market by its properties and shows its price.",

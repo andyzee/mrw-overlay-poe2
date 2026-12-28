@@ -172,6 +172,8 @@ export const tr: Record<string, string> = {
   'hk.macPriceCopy': 'PoE 2’de öğenin üzerine gelin ve fiyat kısayoluna basın (Mac’te Alt, Option tuşudur). Otomatik kopyalama için Erişilebilirlik izni verin veya önce Control+C ile kopyalayın.',
   'hk.macReady': 'Erişilebilirlik izni açık.',
   'hk.macAccess': 'Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik bölümünde MrW Overlay uygulamasına izin ver. Menü çubuğundan MrW uygulamasını kapatıp yeniden aç.',
+  'hk.macScreenReady': 'Oyun taraması için ekran kaydına izin verildi.',
+  'hk.macScreen': 'Tarama kısayolunu kullanıp Sistem Ayarları → Gizlilik ve Güvenlik → Ekran ve Sistem Ses Kaydı bölümünde MrW Overlay uygulamasına izin ver. Gerekirse MrW uygulamasını yeniden başlat. Yalnızca oyun penceresi yakalanır.',
   'hk.macLog': 'Otomatik yenileme ve {last} için menü çubuğundaki Choose game log… ile Client.txt dosyasını seç.',
   'hk.macPriceScope': 'Kaplama kısayolları Path of Exile 2 ön plandayken etkindir.',
   'hk.checkHint': "Oyunda bir eşyanın üstündeyken, eşyanın özelliklerine göre pazarda arar ve fiyatını gösterir.",

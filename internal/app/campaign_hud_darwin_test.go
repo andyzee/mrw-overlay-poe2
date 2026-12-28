@@ -6,7 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"poe2filter/internal/engine"
 	"poe2filter/internal/overlay"
+	"poe2filter/internal/trade"
+	"poe2filter/internal/tradehistory"
 )
 
 func TestMacHUDGameLog(t *testing.T) {
@@ -68,5 +71,45 @@ func TestMacHUDPlacement(t *testing.T) {
 	}
 	if r := s.macHUDRect("earnings", client, cfg); r.Min.Y != client.Min.Y+10 || r.Min.X != client.Min.X+(client.Dx()-earningsWidth)/2 {
 		t.Fatalf("earnings: %v", r)
+	}
+}
+
+func TestMacGripRect(t *testing.T) {
+	client := image.Rect(-1024, 56, 0, 824)
+	for _, tc := range []struct {
+		box, grip image.Rectangle
+	}{
+		{image.Rect(100, 110, 340, 210), image.Rect(316, 90, 340, 108)},
+		{image.Rect(10, 10, 250, 110), image.Rect(252, 10, 276, 28)},
+		{image.Rect(774, 10, 1014, 110), image.Rect(748, 10, 772, 28)},
+	} {
+		r := tc.box.Add(client.Min)
+		if got := macGripRect(client, r); got != tc.grip.Add(client.Min) || got.Overlaps(r) || !got.In(client) {
+			t.Errorf("grip for %v: %v", r, got)
+		}
+	}
+	if got := gripRect(client, image.Rect(100, 110, 340, 210).Add(client.Min), 1); got != image.Rect(326, 97, 340, 108).Add(client.Min) {
+		t.Errorf("Windows grip changed: %v", got)
+	}
+}
+
+func TestMacGripPositions(t *testing.T) {
+	dir := t.TempDir()
+	s := &AppService{
+		eng: &engine.Engine{}, overlayClient: trade.NewInteractiveClient("Standard", 1),
+		history:         tradeHistoryState{store: tradehistory.New(dir)},
+		overlaySettings: overlay.DefaultSettings(), overlaySettingsPath: filepath.Join(dir, "overlay.json"),
+	}
+	client := image.Rect(-1600, 80, 0, 1104)
+	for i, box := range macBoxes {
+		r := image.Rect(0, 0, 150, 90).Add(client.Min).Add(image.Pt(100*(i+1), 256))
+		s.saveBoxPosition(box, r, client)
+	}
+	reloaded := overlay.LoadSettings(s.overlaySettingsPath)
+	for i, box := range macBoxes {
+		got := s.macHUDRect(box, client, reloaded)
+		if want := client.Min.Add(image.Pt(100*(i+1), 256)); got.Min != want {
+			t.Errorf("%s reloaded at %v, want %v", box, got.Min, want)
+		}
 	}
 }
