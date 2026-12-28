@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -161,12 +162,16 @@ func Run(opt Options) {
 	}
 
 	var tray *application.SystemTray
+	var placing atomic.Bool // a window that leaves the game the keyboard is being made
 	app := application.New(application.Options{
 		Windows: application.WindowsOptions{
 			AdditionalBrowserArgs: browserArgs,
 			// With every window closed the app stays in the tray.
 			DisableQuitOnLastWindowClosed: true,
-			WndProcInterceptor:            logQuitMessages,
+			WndProcInterceptor: func(hwnd uintptr, msg uint32, wParam, lParam uintptr) (uintptr, bool) {
+				overlay.KeepBehind(hwnd, msg, lParam, placing.Load())
+				return logQuitMessages(hwnd, msg, wParam, lParam)
+			},
 		},
 		Name:         "MrW Overlay for POE 2",
 		Description:  i18n.T("app.description"),
@@ -193,12 +198,15 @@ func Run(opt Options) {
 	// Every window below is made when it is first wanted, and may be taken
 	// out of memory again when it has been closed for a while (pages).
 	var brush uintptr // of the window made last (pages makes one at a time)
-	svc.pages.make = func(w application.Window) {
+	svc.pages.make = func(w application.Window, quiet bool) {
 		app.Window.Add(w)
+		placing.Store(quiet)
 		w.Run()
+		placing.Store(false)
 		// A window is made again and again as the app runs, so nothing of
 		// it may stay behind (Theme in pages.add).
 		hwnd := uintptr(w.NativeWindow())
+		overlay.Placed(hwnd)
 		overlay.FreeWindowBrush(hwnd, brush)
 		brush = overlay.WindowBrush(hwnd)
 		overlay.FollowSystemTheme(hwnd)
@@ -272,6 +280,7 @@ func Run(opt Options) {
 		},
 		URL: "/?view=overlay",
 	}, hides, nil)
+	overlayWindow.quiet = true // asked for in the game, it opens without the keyboard (openOverlay)
 
 	marketWindow := svc.pages.add(application.WebviewWindowOptions{
 		Name:             "market",
@@ -301,7 +310,7 @@ func Run(opt Options) {
 	// Expedition's price labels: a transparent window laid over the game that
 	// lets clicks through and never takes focus (WS_EX_NOACTIVATE on top of
 	// what Wails sets for a click-through window), so the game keeps the keys.
-	const expeditionExStyle = 0x08000000 | 0x00080000 | 0x00010000 | 0x80 | 0x20 | 0x8 // NOACTIVATE, LAYERED, CONTROLPARENT, TOOLWINDOW, TRANSPARENT, TOPMOST
+	const expeditionExStyle = wsExNoActivate | 0x00080000 | 0x00010000 | 0x80 | 0x20 | 0x8 // NOACTIVATE, LAYERED, CONTROLPARENT, TOOLWINDOW, TRANSPARENT, TOPMOST
 	expeditionWindow := svc.pages.add(application.WebviewWindowOptions{
 		Name: "expedition", Title: "MrW Overlay · Expedition", Width: 800, Height: 600,
 		Frameless: true, AlwaysOnTop: true, Hidden: true, DisableResize: true,
@@ -589,6 +598,7 @@ func Run(opt Options) {
 	}
 	if runtime.GOOS == "windows" {
 		go svc.watchGameFocus()
+		go svc.watchPad()
 	}
 	if opt.GameDataDir == "" {
 		go svc.gamedata.Run(context.Background())

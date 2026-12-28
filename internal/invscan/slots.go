@@ -70,6 +70,15 @@ func StashArea(h int) image.Rectangle {
 	return image.Rect(0, int(0.115*H), int(0.61*H), int(0.705*H))
 }
 
+// StashAreaPad is where they are when the game is played with a controller:
+// the tabs are then listed down the left of the panel, not above it, and the
+// slots begin further right (at 2000×1125 the tab's frame is x 260–902, y
+// 182–828, with a slot under it on the runes' pages).
+func StashAreaPad(h int) image.Rectangle {
+	H := float64(h)
+	return image.Rect(int(0.22*H), int(0.145*H), int(0.815*H), int(0.795*H))
+}
+
 // StashRest is a point on the stash panel's title, where the pointer shows
 // no item's tooltip.
 func StashRest(h int) image.Point {

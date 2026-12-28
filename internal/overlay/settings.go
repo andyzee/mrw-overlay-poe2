@@ -134,7 +134,10 @@ type Settings struct {
 	SpeedrunHotkey   string `json:"speedrun_hotkey"`
 	// BuildHotkey opens the build comparison window (Path of Building), or
 	// closes it when open.
-	BuildHotkey    string  `json:"build_hotkey"`
+	BuildHotkey string `json:"build_hotkey"`
+	// Controller is the pair of controller buttons (Controllers) that checks
+	// an item's price, and held down shows the price labels; "off" for none.
+	Controller     string  `json:"controller"`
 	SpeedrunCorner string  `json:"speedrun_corner,omitempty"`
 	SpeedrunX      float64 `json:"speedrun_x,omitempty"`
 	SpeedrunY      float64 `json:"speedrun_y,omitempty"`
@@ -201,8 +204,14 @@ const DefaultExpeditionCorner = "top-left"
 // DefaultSettings leaves the overlay off: it registers a global shortcut and
 // sends keys to the game, so players opt in from Settings.
 func DefaultSettings() Settings {
-	return Settings{Enabled: false, Hotkey: "Alt+E", MarketHotkey: "Alt+M", CraftHotkey: "Alt+F", HideHotkey: "Alt+H", ExpeditionHotkey: "Alt+Q", Commands: DefaultChatCommands(), PanelHotkey: "F9", AutoScale: true, UIScale: 100, LiveSound: DefaultLiveSound, LiveNotify: true, EarningsCorner: DefaultEarningsCorner, TrackerHotkey: "Alt+K", ExpeditionUndoHotkey: "Alt+Shift+Q", InventoryScan: ScanOff, InventoryScanHotkey: "Alt+I", StashScanHotkey: "Alt+U", SpeedrunHotkey: "Alt+T", BuildHotkey: "Alt+B"}
+	return Settings{Enabled: false, Hotkey: "Alt+E", MarketHotkey: "Alt+M", CraftHotkey: "Alt+F", HideHotkey: "Alt+H", ExpeditionHotkey: "Alt+Q", Commands: DefaultChatCommands(), PanelHotkey: "F9", AutoScale: true, UIScale: 100, LiveSound: DefaultLiveSound, LiveNotify: true, EarningsCorner: DefaultEarningsCorner, TrackerHotkey: "Alt+K", ExpeditionUndoHotkey: "Alt+Shift+Q", InventoryScan: ScanOff, InventoryScanHotkey: "Alt+I", StashScanHotkey: "Alt+U", SpeedrunHotkey: "Alt+T", BuildHotkey: "Alt+B", Controller: Controllers[0]}
 }
+
+// Controllers are the controller's choices of buttons for the price check,
+// the app's own first. Always two: the game sees them too.
+var Controllers = []string{"l3+r3", "back+l3", "back+r3", ControllerOff}
+
+const ControllerOff = "off"
 
 // DefaultLiveSound is a short chime distinct from the loot filter's drops.
 const DefaultLiveSound = "ShExalted"
@@ -295,6 +304,9 @@ func (s *Settings) Normalize() {
 		if choices := PriceStarts[kind]; !slices.Contains(choices, start) || start == choices[0] {
 			delete(s.PriceStart, kind)
 		}
+	}
+	if !slices.Contains(Controllers, s.Controller) {
+		s.Controller = Controllers[0]
 	}
 	// An empty shortcut is one the player took away: nothing opens by
 	// accident then. A key a settings file does not have yet gets its default

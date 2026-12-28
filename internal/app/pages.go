@@ -55,6 +55,9 @@ const (
 	pageDone    = pageMade | pageRuntime | pageLoaded
 )
 
+// wsExNoActivate marks a window that never takes the keyboard.
+const wsExNoActivate = 0x08000000
+
 // onLeave is what becomes of a window when the player leaves the game for
 // another program. Every window says so when it is added: one that was
 // forgotten would stay on top of the browser.
@@ -78,6 +81,8 @@ type page struct {
 	box func() bool
 	// sized: the player can move and size it, and finds it again as it was.
 	sized bool
+	// quiet: it leaves the keyboard with the game, also while it is made.
+	quiet bool
 	// fresh is a new framework window for it, not made yet.
 	fresh func() application.Window
 	now   atomic.Pointer[application.Window]
@@ -156,9 +161,10 @@ type pages struct {
 	running bool // the app runs, so windows can be made
 	// making lets one window be made at a time.
 	making sync.Mutex
-	// make makes the native window and starts loading its page, unmake
-	// closes it for good, ask asks its page what to keep (replaced in tests).
-	make   func(application.Window)
+	// make makes the native window, a quiet one without it taking the
+	// keyboard, and starts loading its page, unmake closes it for good, ask
+	// asks its page what to keep (replaced in tests).
+	make   func(w application.Window, quiet bool)
 	unmake func(application.Window)
 	ask    func(name string)
 	// light tells whether closed windows leave the memory (LightVersion).
@@ -186,7 +192,7 @@ func (p *pages) add(opt application.WebviewWindowOptions, leave onLeave, closed 
 		opt.Mac.WindowClass = application.MacWindowClassPanel
 		opt.Mac.PanelPreferences.NonActivating = true
 	}
-	pg := &page{name: opt.Name, leave: leave, sized: !opt.DisableResize}
+	pg := &page{name: opt.Name, leave: leave, sized: !opt.DisableResize, quiet: opt.Windows.ExStyle&wsExNoActivate != 0}
 	pg.fresh = func() application.Window {
 		if opt.BackgroundType == application.BackgroundTypeSolid && p.background != nil {
 			opt.BackgroundColour = p.background()
@@ -311,7 +317,7 @@ func (p *pages) with(pg *page, do func()) {
 func (p *pages) build(pg *page) {
 	w := pg.window()
 	p.making.Lock()
-	p.make(w)
+	p.make(w, pg.quiet)
 	p.making.Unlock()
 	time.AfterFunc(pageWait, func() {
 		if pg.window() == w && !p.isReady(pg) {
