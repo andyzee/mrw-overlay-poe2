@@ -318,6 +318,7 @@ func Run(opt Options) {
 		BackgroundColour:  application.NewRGBA(0, 0, 0, 0),
 		IgnoreMouseEvents: true,
 		Windows:           application.WindowsWindow{HiddenOnTaskbar: true, ExStyle: expeditionExStyle},
+		Mac:               application.MacWindow{Backdrop: application.MacBackdropTransparent},
 		URL:               "/?view=expedition",
 	}, hides, nil)
 
@@ -355,6 +356,7 @@ func Run(opt Options) {
 		BackgroundColour:  application.NewRGBA(0, 0, 0, 0),
 		IgnoreMouseEvents: true,
 		Windows:           application.WindowsWindow{HiddenOnTaskbar: true, ExStyle: expeditionExStyle},
+		Mac:               application.MacWindow{Backdrop: application.MacBackdropTransparent},
 		URL:               "/?view=invscan",
 	}, hides, nil)
 

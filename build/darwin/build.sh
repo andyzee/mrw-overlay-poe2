@@ -9,5 +9,6 @@ fi
 bundle="bin/MrW Overlay.app"
 mkdir -p "$bundle/Contents/MacOS"
 cp build/darwin/Info.plist "$bundle/Contents/Info.plist"
-MACOSX_DEPLOYMENT_TARGET=13.0 CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -trimpath -tags production -o "$bundle/Contents/MacOS/poe2filter" .
+# Wails needs this tag to clear the WKWebView behind the scan labels.
+MACOSX_DEPLOYMENT_TARGET=13.0 CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -trimpath -tags production,private_mac_apis -o "$bundle/Contents/MacOS/poe2filter" .
 codesign --force --sign - "$bundle"
