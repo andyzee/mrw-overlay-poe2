@@ -155,20 +155,47 @@ func (s *AppService) watchMacCampaignHUD(ctx context.Context) {
 			for i, show := range [...]bool{known, timed, sales, loot, expedition} {
 				box := macBoxes[i]
 				pg, placing := s.boxWindow(box)
-				if placing {
-					up[i] = false
+				dragging := false
+				if up[i] {
+					dragging = s.readMacGrip(pg, box)
+				}
+				if placing || !active || !show {
+					if up[i] {
+						overlay.HideMacGrip(pg.NativeWindow())
+						if !placing {
+							pg.Hide()
+						}
+						up[i] = false
+					}
 					continue
 				}
-				if active && show && s.pages.open(pg, nil) {
-					placeMacHUD(pg, s.macHUDRect(box, client, cfg))
+				if !dragging && s.pages.open(pg, nil) {
+					r := s.macHUDRect(box, client, s.GetOverlaySettings())
+					placeMacHUD(pg, r)
+					overlay.ShowMacGrip(pg.NativeWindow(), macGripRect(client, r), client)
 					up[i] = true
-				} else if up[i] {
-					pg.Hide()
-					up[i] = false
 				}
 			}
 		})
 	}
+}
+
+// Keep the Windows corner preference, with extra hit padding in points.
+func macGripRect(client, r image.Rectangle) image.Rectangle {
+	return clampMacHUD(sizedGripRect(client, r, 24, 18, gripGap), client)
+}
+
+// A drag owns the frame until mouse-up. Save it before the next layout
+// (or before hiding the widget) so a refresh cannot undo a finished drag.
+func (s *AppService) readMacGrip(pg *page, box string) bool {
+	dragging, client := overlay.ReadMacGrip(pg.NativeWindow())
+	if !client.Empty() {
+		if r := macRect(C.hudFrame(pg.NativeWindow())); !r.Empty() {
+			s.saveBoxPosition(box, clampMacHUD(r, client), client)
+			s.trackerWindow.tell("hud-position", box)
+		}
+	}
+	return dragging
 }
 
 func placeMacHUD(pg *page, r image.Rectangle) {
@@ -208,6 +235,8 @@ func (s *AppService) beginMacPlacement(box string) string {
 				if !placing.Load() || s.macPage.Load() != view || macFrontGamePID() == 0 {
 					return
 				}
+				s.readMacGrip(pg, box)
+				overlay.HideMacGrip(pg.NativeWindow())
 				pg.SetIgnoreMouseEvents(false)
 				placeMacHUD(pg, s.macHUDRect(box, client, s.GetOverlaySettings()))
 			})
