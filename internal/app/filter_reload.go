@@ -1,6 +1,7 @@
 package app
 
 import (
+	"runtime"
 	"time"
 
 	"poe2filter/internal/filter"
@@ -20,7 +21,7 @@ const reloadSettle = time.Second
 
 // filterWritten notes a newly written filter for the game to reload.
 func (s *AppService) filterWritten(cfg filter.Config) {
-	if !cfg.ReloadInGame {
+	if runtime.GOOS == "darwin" || !cfg.ReloadInGame {
 		s.reloadDue.Store(0)
 		return
 	}

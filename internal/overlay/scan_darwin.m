@@ -75,6 +75,7 @@ bool requestCapture(void) {
 @public
     dispatch_semaphore_t done;
     CGImageRef image;
+    BOOL consumed;
 }
 @end
 
@@ -87,17 +88,16 @@ bool requestCapture(void) {
 // from a bounded window-only stream on a serial queue.
 - (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sample ofType:(SCStreamOutputType)type {
     @autoreleasepool {
-        if (image || type != SCStreamOutputTypeScreen || !CMSampleBufferIsValid(sample)) return;
+        if (consumed || type != SCStreamOutputTypeScreen || !CMSampleBufferIsValid(sample)) return;
         NSArray *attachments = (NSArray *)CMSampleBufferGetSampleAttachmentsArray(sample, false);
         NSNumber *status = [attachments.firstObject objectForKey:SCStreamFrameInfoStatus];
         CVPixelBufferRef buffer = CMSampleBufferGetImageBuffer(sample);
         if (!status || status.integerValue != SCFrameStatusComplete || !buffer) return;
+        consumed = YES;
         CIImage *frame = [CIImage imageWithCVPixelBuffer:buffer];
         image = [[CIContext contextWithOptions:nil] createCGImage:frame fromRect:frame.extent];
-        if (image) {
-            [stream stopCaptureWithCompletionHandler:nil];
-            dispatch_semaphore_signal(done);
-        }
+        [stream stopCaptureWithCompletionHandler:nil];
+        dispatch_semaphore_signal(done);
     }
 }
 - (void)dealloc {

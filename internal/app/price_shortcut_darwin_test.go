@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,57 +28,55 @@ func TestMacPriceSnapshot(t *testing.T) {
 		}
 	}
 	s := &AppService{overlayCatalog: overlay.NewCatalogStore(dir), overlayClient: trade.NewInteractiveClient("Standard", 1)}
-	if got := s.macPriceSnapshot(t.Context(), " "); got.Error != i18n.T("overlay.noCopy") || got.Item != nil {
+	if got := s.macPriceSnapshot(t.Context(), " ", false); got.Error != i18n.T("overlay.noCopy") || got.Item != nil {
 		t.Fatalf("empty copy: %+v", got)
 	}
-	if got := s.macPriceSnapshot(t.Context(), "ordinary clipboard text"); got.Error != i18n.T("overlay.notAnItem") || got.Item != nil {
+	if got := s.macPriceSnapshot(t.Context(), "ordinary clipboard text", false); got.Error != i18n.T("overlay.notAnItem") || got.Item != nil {
 		t.Fatalf("non-item copy: %+v", got)
 	}
-	got := s.macPriceSnapshot(t.Context(), "Item Class: Rings\nRarity: Rare\nStorm Band\nRuby Ring\n--------\nItem Level: 80\n--------\n+45 to maximum Life")
+	got := s.macPriceSnapshot(t.Context(), "Item Class: Rings\nRarity: Rare\nStorm Band\nRuby Ring\n--------\nItem Level: 80\n--------\n+45 to maximum Life", false)
 	if got.Error != "" || got.Item == nil || got.Item.BaseType != "Ruby Ring" || got.Item.ItemLevel != 80 {
 		t.Fatalf("copied rare item: %+v", got)
 	}
 }
 
 func TestAwaitMacItemCopy(t *testing.T) {
-	t.Run("unchanged clipboard is never read", func(t *testing.T) {
-		ctx, cancel := context.WithTimeout(t.Context(), 65*time.Millisecond)
-		defer cancel()
-		got := awaitMacItemCopy(ctx, func() bool { return false }, func() (string, bool) {
-			t.Fatal("read previous item")
-			return "", false
-		})
-		if got != "" {
-			t.Fatalf("got stale item %q", got)
-		}
-	})
-	t.Run("new owner supplies item after change", func(t *testing.T) {
-		polls, reads := 0, 0
-		got := awaitMacItemCopy(t.Context(), func() bool {
-			polls++
-			return polls >= 2
-		}, func() (string, bool) {
-			reads++
-			if reads == 1 {
-				return "", false
+	for _, tc := range []struct {
+		name, text string
+		ok, cancel bool
+		want       string
+	}{
+		{"success", "new item", true, false, "new item"},
+		{"empty", "", true, false, ""},
+		{"unavailable", "stale", false, false, ""},
+		{"focus lost", "late item", true, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			reads := 0
+			got, screen := awaitMacItemCopy(ctx, func() bool { return true }, func() (string, bool) {
+				reads++
+				if tc.cancel {
+					cancel()
+				}
+				return tc.text, tc.ok
+			})
+			if got != tc.want || reads != 1 || screen {
+				t.Fatalf("got %q after %d reads, screen fallback %v", got, reads, screen)
 			}
-			return "new item", true
 		})
-		if got != "new item" || reads != 2 {
-			t.Fatalf("got %q after %d reads", got, reads)
-		}
-	})
-	t.Run("focus lost during read", func(t *testing.T) {
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		got := awaitMacItemCopy(ctx, func() bool { return true }, func() (string, bool) {
-			cancel()
-			return "late item", true
-		})
-		if got != "" {
-			t.Fatalf("got item after cancellation: %q", got)
-		}
-	})
+	}
+	noRead := func() (string, bool) { t.Fatal("read previous item"); return "", false }
+	unchanged := func() bool { return false }
+	if got, screen := awaitMacItemCopy(t.Context(), unchanged, noRead); got != "" || !screen {
+		t.Fatal("only an unchanged clipboard permits a screen read")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, screen := awaitMacItemCopy(ctx, unchanged, noRead); screen {
+		t.Fatal("cancelled shortcut permitted a screen read")
+	}
 }
 
 func TestMacPriceShortcutSettings(t *testing.T) {

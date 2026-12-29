@@ -430,7 +430,7 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 			result := make(chan overlay.Snapshot, 1)
 			pending = result
 			go func() {
-				// Don't copy a different item while a scan temporarily moves the pointer.
+				// Serialize item reads with manual scans and chat commands.
 				s.macScan.Lock()
 				s.macInput.Lock()
 				if readCtx.Err() != nil {
@@ -440,17 +440,17 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 				}
 				// Only accept clipboard changes after acquiring the input lock.
 				baseline := C.pasteboardChangeCount()
-				posted := automatic && postGameCopy()
 				var raw string
-				if posted {
-					raw = awaitMacItemCopy(readCtx, func() bool { return macFrontGamePID() != 0 && C.pasteboardChangeCount() != baseline }, s.app.Clipboard.Text)
+				var allowScreen bool
+				if automatic && postGameCopy() {
+					raw, allowScreen = awaitMacItemCopy(readCtx, func() bool { return macFrontGamePID() != 0 && C.pasteboardChangeCount() != baseline }, s.app.Clipboard.Text)
 				} else if !automatic && before == baseline && macFrontGamePID() != 0 {
 					raw, _ = s.app.Clipboard.Text()
 				}
 				s.macInput.Unlock()
 				s.macScan.Unlock()
 				if readCtx.Err() == nil {
-					result <- s.macPriceSnapshot(readCtx, raw)
+					result <- s.macPriceSnapshot(readCtx, raw, allowScreen)
 				}
 			}()
 		case snap := <-pending:
@@ -484,30 +484,44 @@ func (s *AppService) watchMacGameShortcuts(ctx context.Context) {
 	}
 }
 
-// The pasteboard owner can change before it supplies text. Wait for both,
-// within a bounded interval, and discard the read when the game loses focus.
-func awaitMacItemCopy(ctx context.Context, changed func() bool, readText func() (string, bool)) string {
-	ctx, cancel := context.WithTimeout(ctx, 900*time.Millisecond)
-	defer cancel()
+// Poll only the pasteboard generation, never its contents. A single screen
+// capture is an alternative only if no clipboard read was attempted.
+func awaitMacItemCopy(ctx context.Context, changed func() bool, readText func() (string, bool)) (raw string, allowScreen bool) {
+	timeout := time.NewTimer(900 * time.Millisecond)
+	defer timeout.Stop()
 	tick := time.NewTicker(15 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return ""
+			return "", false
+		case <-timeout.C:
+			return "", ctx.Err() == nil
 		case <-tick.C:
-			if changed() {
-				if raw, ok := readText(); ok && raw != "" && ctx.Err() == nil {
-					return raw
-				}
+			if !changed() {
+				continue
 			}
+			// Give the new pasteboard owner time to publish the item.
+			select {
+			case <-ctx.Done():
+				return "", false
+			case <-time.After(30 * time.Millisecond):
+			}
+			if ctx.Err() != nil || !changed() {
+				return "", false
+			}
+			raw, ok := readText()
+			if !ok || ctx.Err() != nil {
+				return "", false
+			}
+			return raw, false
 		}
 	}
 }
 
-func (s *AppService) macPriceSnapshot(ctx context.Context, raw string) overlay.Snapshot {
+func (s *AppService) macPriceSnapshot(ctx context.Context, raw string, allowScreen bool) overlay.Snapshot {
 	empty := strings.TrimSpace(raw) == ""
-	if empty && (s.meta.TestMode || s.app == nil || !macScreenReady() || macFrontGamePID() == 0) {
+	if empty && (!allowScreen || s.meta.TestMode || s.app == nil || !macScreenReady() || macFrontGamePID() == 0) {
 		return overlay.Snapshot{Error: i18n.T("overlay.noCopy")}
 	}
 	catalog, err := s.overlayCatalog.Load(ctx)
@@ -520,6 +534,7 @@ func (s *AppService) macPriceSnapshot(ctx context.Context, raw string) overlay.S
 			return overlay.Snapshot{Error: i18n.T("overlay.noCopy")}
 		}
 		defer s.macScan.Unlock()
+		defer overlay.BeginMacScan()()
 		var ok bool
 		raw, shown, ok = s.itemFromScreen(catalog)
 		if !ok {

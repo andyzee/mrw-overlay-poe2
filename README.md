@@ -229,6 +229,11 @@ Windows 10/11 with WebView2 (built into Windows 11). Settings live in `%APPDATA%
 1. Download the `MrW-Overlay-macos-arm64-….zip` asset from [this fork’s releases](https://github.com/andyzee/mrw-overlay-poe2/releases). If MrW is running, choose **Quit** from its status menu. Unzip the download, move **MrW Overlay.app** to **Applications**, and open it there.
 2. This build uses an ad-hoc signature and has no Apple notarization. If macOS says Apple could not verify **MrW Overlay**, click **Done**. For a copy you trust, open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** beside MrW Overlay, and confirm. If the button is missing, try opening the app again and return to Settings. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
 
+**Upgrading from Alpha.5.** Inventory scans now require a shortcut press
+(default **Option+I**). Filter generation can still run on schedule. After
+an update, reload in PoE 2 or assign `/reloaditemfilter` to a shortcut in
+**Settings → Game commands**.
+
 **Price check after an update.** Automatic item copying uses **Accessibility** permission. A different ad-hoc-signed build can have a different code signature, so macOS may ask again even if MrW is already enabled. If automatic copying stops working after replacing the app:
 
 1. Quit MrW from its status menu. Open **System Settings → Privacy & Security → Accessibility**.
@@ -391,8 +396,11 @@ an unfinished drag.
 For scans, enable the overlay, open the relevant panel in PoE 2 and use
 one of these shortcuts. **Alt** in the shortcut editor means **Option**.
 
-- **Option+I** reads inventory currency. Turn on manual or automatic scanning
-  in **Settings → Tracker** first. Automatic reads in town or the hideout use the game log.
+- **Option+I** reads inventory currency. Select **Manual** in
+  **Settings → Tracker** and press the shortcut before and after each map.
+  Older automatic modes become manual on macOS and keep their shortcut.
+  For XP, hover over the XP bar in town or your hideout until the tooltip
+  appears, then press the shortcut. Gold and XP use the same image.
 - **Option+U** reads a stash tab when stash scanning is enabled.
 - **Option+Q** reads Expedition rewards, the Well of Souls, Ritual favours
   or a supported stash tab. **Option+Shift+Q** undoes a reward choice or
@@ -400,13 +408,16 @@ one of these shortcuts. **Alt** in the shortcut editor means **Option**.
 
 On first use, allow MrW Overlay in **System Settings → Privacy & Security →
 Screen & System Audio Recording** (Screen Recording on older macOS versions).
-Quit from the menu bar and reopen if needed. ScreenCaptureKit captures the
-foreground PoE 2 window. Vision reads text locally. With permission, price
-check can also try reading a gem tooltip or an Expedition row if copying
-returns no item. Inventory and experience reads may temporarily move the
-pointer. As on Windows, uncertain cells and experience crops can be saved
-in the app's local debug folder. Move the loot widget and Expedition strip
-from Tracker in the same way as the other widgets.
+Quit from the menu bar and reopen if needed. Move the pointer off items
+before scanning. Each scan takes at most one image of the foreground PoE 2
+window. Vision reads text locally. Uncertain cells and experience crops can
+be saved in the local debug folder. Move the loot widget and Expedition
+strip from Tracker in the same way as the other widgets.
+
+Price check, crafting and item hiding read clipboard text at most once per
+press. If automatic copying leaves the clipboard unchanged, MrW can use one
+image of the tooltip instead. An empty or failed text read ends the attempt.
+Press the shortcut again to retry.
 
 Enable **Settings → Game commands** to send chat lines while PoE 2 is in
 front. The defaults are **F5** for `/hideout`, **F6** for `/dnd`, **F7** to
@@ -414,12 +425,12 @@ invite the last whisperer and **F8** to reply. Check the configured text
 before using a key. Start with chat closed and no unsent draft. On media
 keyboards, hold **Fn** as needed.
 
-**Settings → Updates** controls automatic filter reload. After a successful
-write, MrW sends `/reloaditemfilter` once the next loading screen ends with
-the game in front. This works independently of chat shortcuts. Both use
-Accessibility to type directly into chat without changing the clipboard.
-Reload and `{last}` also require the game log. Check the status in Settings
-and select **Choose game log…** from the menu bar if needed.
+Filter files can still update automatically. On macOS, use **Item Filter →
+Reload** in PoE 2 or assign `/reloaditemfilter` to a free key in **Settings →
+Game commands** and press it in game. Commands use Accessibility to type
+one line directly into chat. A filter write or zone change never sends one.
+MrW reads `Client.txt` for area changes, timing and the last whisperer
+(`{last}`). Use **Choose game log…** from the menu bar if needed.
 
 Sound previews use macOS audio playback. Local secrets for
 linked sessions and profile ownership use the login Keychain, which may ask

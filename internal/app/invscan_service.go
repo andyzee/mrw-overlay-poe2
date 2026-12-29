@@ -301,6 +301,11 @@ func goldOf(img *image.RGBA, box image.Rectangle, height int) *int64 {
 // of the read: to the inventory's title, or with onBar to the experience
 // bar, whose tooltip is read from the same picture.
 func (s *AppService) grabInventory(client image.Rectangle, onBar bool) (*image.RGBA, error) {
+	if runtime.GOOS == "darwin" {
+		// Inventory, gold and any visible XP tooltip share the same manual capture.
+		img, _, err := overlay.CaptureGameClient()
+		return img, err
+	}
 	x, y, ok := overlay.CursorPosition()
 	back := s.boxesOutOfRead(image.Rectangle{})
 	if ok {

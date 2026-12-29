@@ -1,6 +1,7 @@
 package app
 
 import (
+	"runtime"
 	"testing"
 	"time"
 
@@ -33,6 +34,14 @@ func TestFilterReloadAfterLoadingScreen(t *testing.T) {
 	cfg.ReloadInGame = true
 	s.filterWritten(cfg)
 	due := s.reloadDue.Load()
+	if runtime.GOOS == "darwin" {
+		if due != 0 || s.eng.Config().ReloadInGame {
+			t.Fatal("automatic filter reload enabled on macOS")
+		}
+		s.reloadDue.Store(1)
+		s.tryReload(1, func(string) bool { t.Fatal("sent a command without a key press"); return true })
+		return
+	}
 	if due == 0 {
 		t.Fatal("write did not queue a reload")
 	}

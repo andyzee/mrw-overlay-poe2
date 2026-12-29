@@ -49,14 +49,7 @@ func CursorPosition() (int, int, bool) {
 	}
 	return int(math.Round(float64(p.x) * scale)), int(math.Round(float64(p.y) * scale)), true
 }
-func MoveCursor(x, y int) bool {
-	f := currentFrame()
-	if f.window == 0 || MouseButtonDown() || !MacScreenReady() {
-		return false
-	}
-	scale := C.CGFloat(f.scale)
-	return C.CGWarpMouseCursorPosition(C.CGPoint{x: C.CGFloat(x) / scale, y: C.CGFloat(y) / scale}) == C.kCGErrorSuccess
-}
+func MoveCursor(int, int) bool { return false }
 func LeftButtonDown() bool {
 	return bool(C.CGEventSourceButtonState(C.kCGEventSourceStateCombinedSessionState, 0))
 }
@@ -72,7 +65,19 @@ func ClickOrEscape() bool { return MouseButtonDown() || EscapeDown() }
 // ScreenCaptureKit already excludes every other window.
 func ExcludeFromCapture(uintptr, bool) bool { return true }
 
+// The app serializes scan shortcuts and price fallback with macScan.
+// Consume the permission before capture, even if the native call fails.
+var manualFrame atomic.Bool
+
+func BeginMacScan() func() {
+	manualFrame.Store(true)
+	return func() { manualFrame.Store(false) }
+}
+
 func captureFrame(f C.GameFrame, r image.Rectangle) (*image.RGBA, error) {
+	if !manualFrame.Swap(false) {
+		return nil, errors.New("screen capture requires a new shortcut press")
+	}
 	client := frameRect(f, int(f.scale))
 	if f.window == 0 || r.Empty() || !r.In(client) {
 		return nil, errors.New("capture outside active game window")

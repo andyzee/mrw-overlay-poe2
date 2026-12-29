@@ -3,6 +3,7 @@ package app
 import (
 	"image"
 	"log"
+	"runtime"
 	"sort"
 	"sync"
 	"time"
@@ -46,6 +47,10 @@ const stashLikely = 3
 // tooltip hides the slots behind it. The returned function puts both back;
 // it does so once, however often it is called.
 func (s *AppService) clearStash() func() {
+	if runtime.GOOS == "darwin" {
+		// ScreenCaptureKit isolates the game window. Leave the pointer alone.
+		return func() {}
+	}
 	client, ok := overlay.GameClient()
 	if !ok {
 		return func() {}
